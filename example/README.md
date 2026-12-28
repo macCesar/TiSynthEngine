@@ -59,7 +59,24 @@ Use stereo headphones to compare the nine noise positions individually. Horizont
 
 STEREO MODE omits both spatial coordinates and uses horizontal pan alone. BINAURAL MODE restores coordinates for new events; an active voice retains its original position. These modes affect only this section. SPATIAL CHORD places a whole chord above/right, and SPATIAL PATTERN places three broadband hits using per-step coordinates. Binaural events omit stereo pan fields.
 
-Output remains two channels on a front plane, without rear positioning, distance attenuation or head tracking. See the [integration guide](../documentation/guide.md#integrate-binaural-in-a-2d-app).
+Output remains two channels on a front plane, without rear positioning or head tracking. Binaural coordinates set direction only. See the [integration guide](../documentation/guide.md#integrate-binaural-in-a-2d-app).
+
+## Distance example
+
+The [distance helper](lib/distance.js) is independent of the headphone controls. Use a build with `getContract().capabilities.distanceAttenuation`. After starting the engine, create one emitter per source.
+
+```javascript
+var emitter = require('lib/distance').createEmitter(synth)
+var listener = { x: 0, y: 0 }
+var playing = emitter.start({ x: 60, y: 0 }, listener)
+// With a linear curve between 20 and 100 units, the base volume of 0.2 becomes 0.1.
+// Later, when a fixed point changes, replace it without restarting the note.
+if (playing) emitter.bind({ x: 80, y: 0 }, listener)
+// To hear the base volume again, call emitter.unbind().
+// On release, cancellation or a failed start, call emitter.stop().
+```
+
+Plain points are snapshots. Use two native objects with numeric `x` and `y` getters, such as `ti.game` sprites, to have the engine follow them automatically. They must share a coordinate system. Rebind if the listener changes. A rejected rebind leaves the previous binding in place. If `stop()` returns false, keep the emitter and retry after the audio queue drains. Discard it on engine shutdown. See [native distance attenuation](../documentation/api.md#native-distance-attenuation) for grouping and limits.
 
 ## Audio session
 

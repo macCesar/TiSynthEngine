@@ -255,6 +255,12 @@ clang -fobjc-arc -Wall -Wextra -framework Foundation \
 
 The iOS renderer uses the same DSP header. Its actual Objective-C render body has a host PCM/state comparison described below; device scheduling and audible output require separate checks.
 
+## Distance control
+
+The native control layer samples each active source/listener pair once per group, approximately every 30 ms. Android uses a main-thread handler while moving endpoints or queue retries exist. Apple reuses the held-voice metadata timer. Fixed coordinates need a single successful publication. Unchanged gain targets do not enqueue new commands. A release removes its note from the group and the last removal frees the endpoints. The engine also retires references when a voice is stolen.
+
+The control layer computes the [distance factor](api.md#native-distance-attenuation) outside the real-time callback. It submits a scalar through the existing generation-checked held-note queue. The shared C renderer retains nominal volume independently, then ramps to the product over 10 ms. A volume edit at zero gain is remembered for the return trip. Unbound voices use unity gain. The callback performs no coordinate lookup, object traversal, JavaScript calls, locking or allocation for distance.
+
 ## Binaural front-plane renderer
 
 `shared/synth_spatial.h` runs the same allocation-free FIR processor in both native ports, after each voice envelope and before summation/master/limiter. Nine stereo impulse responses from Gardner and Martin's MIT KEMAR measurements form a compact front-plane grid. The complete 128-sample source responses at 44.1 kHz are interpolated across direction and linearly resampled once at voice onset to the output rate. A single front-response energy calibration preserves directional differences. At 48 kHz the convolution uses 140 padded taps per ear. Buffers are reserved with the voice/tail pools; there are no runtime downloads, callback allocations, or additional callback locks.

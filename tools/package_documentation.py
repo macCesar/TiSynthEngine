@@ -53,14 +53,14 @@ for folder,plat in [('android','android'),('ios','iphone')]:
  path=ROOT/rel;prefix=f'modules/{plat}/ti.synthengine/{version}/'
  with zipfile.ZipFile(path) as z:
   assert z.testzip() is None
-  data={n:z.read(n) for n in z.namelist() if not n.endswith('/')}
+  data={n:z.read(n) for n in z.namelist() if not n.endswith(('/', '/.DS_Store'))}
  native={n:sha(v) for n,v in data.items() if n.endswith(('.aar','.a','.so'))}
  # Old candidate archives may already contain raw reports. Documentation refresh
  # removes them instead of carrying them into every consuming application.
  data={n:b for n,b in data.items() if not (n.startswith(prefix+'documentation/') and n.endswith(('.json','.zip')))}
  for relname,page in rendered.items():data[prefix+relname]=page
  for p in (ROOT/'example').rglob('*'):
-  if p.is_file():data[prefix+p.relative_to(ROOT).as_posix()]=p.read_bytes()
+  if p.is_file() and not p.name.startswith('.'):data[prefix+p.relative_to(ROOT).as_posix()]=p.read_bytes()
  for p in [ROOT/'README.md',ROOT/'LICENSE',ROOT/'index.d.ts']:
   if p.is_file():data[prefix+p.name]=p.read_bytes()
  tmp=Path(tempfile.gettempdir())/('tisynth-docs-check-'+plat+'-'+str(os.getpid())+'.zip') if CHECK_ONLY else path.with_suffix('.tmp.zip')
@@ -71,6 +71,9 @@ for folder,plat in [('android','android'),('ios','iphone')]:
   assert native=={n:sha(z.read(n)) for n in z.namelist() if n.endswith(('.aar','.a','.so'))}
   for relname,page in rendered.items():assert z.read(prefix+relname)==page
   assert z.read(prefix+'index.d.ts')==(ROOT/'index.d.ts').read_bytes()
+  for p in (ROOT/'example').rglob('*'):
+   if p.is_file() and not p.name.startswith('.'):assert z.read(prefix+p.relative_to(ROOT).as_posix())==p.read_bytes()
+  assert not any(n.endswith('/.DS_Store') for n in z.namelist())
   assert not any(n.startswith(prefix+'documentation/') and n.endswith(('.json','.zip')) for n in z.namelist())
   anchors={n:set(re.findall(r'id="([^"]+)"',b.decode())) for n,b in data.items() if n.endswith('.html')}
   checked=0

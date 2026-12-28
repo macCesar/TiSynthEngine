@@ -118,7 +118,7 @@ Use the [integration guide](guide.md#integrate-binaural-in-a-2d-app) to convert 
 - Patterns run on the sample clock in beats or milliseconds. Root and step `interval` control onset spacing; `length` independently controls note duration.
 - `lowPassHz` is a plain one-pole filter. The resonant filter has fixed 12 dB per octave and one exponential sweep; there is no filter envelope.
 - FM has one modulator and works only on `SINE`.
-- Binaural positions occupy a front plane. Spatial held voices support smooth live movement; there is no rear positioning, distance attenuation or head tracking. Output is two channels, without a multichannel 2.1/5.1 routing API.
+- Binaural positions occupy a front plane. Spatial held voices support smooth live movement. Use [native distance attenuation](guide.md#follow-a-source-in-world-coordinates) separately when the installed module supports it. There is no rear positioning or head tracking. Output is two channels, without a multichannel 2.1/5.1 routing API.
 - One chorus/delay/reverb/saturation chain processes selected categories; per-voice sends override selection. It does not provide arbitrary routing or one processor per category.
 - The module provides generic synthesis primitives and does not emulate hardware cycle by cycle.
 

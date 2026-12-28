@@ -6,6 +6,8 @@ Start with the [README](../README.md) if you have not installed the module yet. 
 
 ## Guides
 
+- [Distance attenuation](guide.md#follow-a-source-in-world-coordinates) covers fixed points, moving native objects and layered sounds. See [the API](api.md#native-distance-attenuation) and [an example](examples.md#follow-a-moving-source).
+
 - [Sound objects: TiSynth 2.0.0](sound-api.md): definitions, flat overrides, held/repetition/pattern controls, strict validation and units.
 
 - [Instruments, sound effects and complete sequences](instruments-and-effects.md): choose the playback contract, preserve full recipes, compose demos and budget overlapping voices.

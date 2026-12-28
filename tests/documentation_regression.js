@@ -273,7 +273,7 @@ const currentExamples = [read('README.md').split('## Start after layout')[0],
   read('documentation/releases/2.0.0-android.md'), read('documentation/releases/2.0.0-ios.md')]
 for (const [file, headings] of [
   ['documentation/guide.md', ['Hold and edit a voice', 'Choose the musical transport', 'Play the first sound']],
-  ['documentation/examples.md', ['Reuse a sound with different notes', 'Hold a note and release its control', 'Repeat finite attacks']],
+  ['documentation/examples.md', ['Reuse a sound with different notes', 'Hold a note and release its control', 'Follow a moving source', 'Repeat finite attacks']],
   ['documentation/native-variation.md', ['Reuse a sound with variation']]
 ]) {
   for (const heading of headings) currentExamples.push(read(file).split('## ' + heading + '\n')[1].split('\n## ')[0])
@@ -294,7 +294,25 @@ for (const match of (modern + '\n' + currentExamples.join('\n')).matchAll(/```ja
       if (api) corpus.push({ api, options: JSON.parse(JSON.stringify(request.options)), accepted: true })
       return null
     },
-    _soundHeld: () => true, playTone: () => true, playChord: () => true,
+    _soundDistance (request) {
+      assert.deepStrictEqual(Array.from(request.ids), [1])
+      assert.strictEqual(request.source.x, 60)
+      assert.strictEqual(request.listener.x, 0)
+      assert.strictEqual(request.minDistance, 20)
+      assert.strictEqual(request.maxDistance, 100)
+      assert.strictEqual(request.curve, 'linear')
+      requests.push({ kind: 'distance' })
+      return true
+    },
+    _soundHeld (request) {
+      if (request.operation === 'update' && match[1].includes('startBeacon')) {
+        assert(requests.some(item => item.kind === 'distance'))
+        assert.strictEqual(request.options.volume, 0.2)
+        requests.push({ kind: 'beaconUpdate' })
+      }
+      return true
+    },
+    playTone: () => true, playChord: () => true,
     repeatTone: () => ++serial, playSequence: () => ++serial,
     updateTone: () => true, stopTone: () => true, updateSequence: () => true, stopSequence: () => true,
     getSequenceState: () => ({ sequenceId: serial, playing: true, step: 0, beat: 0, position: 0, bpm: 120, revision: 1 }),
@@ -305,8 +323,9 @@ for (const match of (modern + '\n' + currentExamples.join('\n')).matchAll(/```ja
   vm.runInNewContext(match[1], { synth: native, contract: native.getContract(), WAVE: native.getDefaults().waveTypes, require: name => { assert.strictEqual(name, 'ti.synthengine'); return native }, Ti: { API: { info() {} } } },
     { filename: 'documentation/sound-api.md#example-' + (++modernExamples) })
   assert(requests.length > 0, 'object API example exercises the shared compiler')
+  if (match[1].includes('startBeacon')) assert(requests.some(item => item.kind === 'beaconUpdate'))
 }
-assert.strictEqual(modernExamples, 19, 'Sound reference, README, release and current guide examples execute')
+assert.strictEqual(modernExamples, 20, 'Sound reference, README, release and current guide examples execute')
 function score(file, heading) {
   const section = read(file).split(heading + '\n')[1]
   assert(section, heading)

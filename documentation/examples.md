@@ -46,6 +46,34 @@ if (note) {
 
 Keep each note control with its interaction owner. On a rejected release, retain it for bounded retry or owner shutdown. A control cannot act on a restarted engine.
 
+## Follow a moving source
+
+This example requires the development build with `distanceAttenuation`. The plain points work without a game module. Substitute two moving `ti.game` sprites for the source and listener to keep following them without a JavaScript timer.
+
+```javascript
+function startBeacon(source, listener) {
+  if (!synth.getContract().capabilities.distanceAttenuation) return false
+  var tone = synth.createSound({
+    sound: { waveType: WAVE.TRIANGLE, volume: 0.12, attack: 20, release: 80 },
+    playback: { type: 'held', frequencies: [330] }
+  })
+  var note = tone.noteOn()
+  if (!note) return false
+  if (!synth.bindDistance(note, {
+    source: source, listener: listener, minDistance: 20, maxDistance: 100, curve: 'linear'
+  })) {
+    if (!note.noteOff()) throw new Error('Release rejected. Retry or shut down the owning engine.')
+    return false
+  }
+  return note
+}
+
+var beacon = startBeacon({ x: 60, y: 0 }, { x: 0, y: 0 })
+if (beacon) beacon.update({ volume: 0.2 }) // 0.1 after distance, before the output mix
+```
+
+Keep `beacon` until the interaction ends. Call `synth.unbindDistance(beacon)` to hear its new base volume of 0.2. Call `beacon.noteOff()` on release or cancellation and retain the control for retry if release fails. To start out of range without a full-volume attack, start the note at volume zero and set its base volume after binding. A layered source can pass `[motor, wind]` instead of a single control. See [the reusable helper](../example/README.md#distance-example) for a complete lifecycle.
+
 ## Repeat finite attacks
 
 ```javascript

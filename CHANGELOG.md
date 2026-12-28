@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add optional `bindDistance` and `unbindDistance` for held notes and layered sounds on Android and iOS. Both fixed points and moving native XY objects work with stereo and binaural voices.
+- Route successful held-note updates through one validated native request. Existing sound definitions and direct playback calls retain their signatures.
+- Add capability detection, TypeScript declarations, integration examples and tests for voice ownership, gain ramps and cleanup.
+
 ## [2.0.0] - 2026-11-03
 
 - Add reusable `createSound({sound, playback})` definitions with temporary playback overrides, atomic validated revisions and owned held, repetition and pattern controls.

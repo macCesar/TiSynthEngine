@@ -72,6 +72,8 @@ On iOS, `ambient` respects silent mode and mixes with other apps; the default `p
 | Sound | `set({ sound?, playback? })` | Validate and apply an atomic stored revision |
 | Sound | `getPreset()` | Return an independent copy of the definition |
 | Note control | `update(changes)`, `noteOff()` | Change or release that held note |
+| Module | `bindDistance(noteOrNotes, options)` | Follow a source and listener for one held sound or several layers |
+| Module | `unbindDistance(noteOrNotes)` | Stop following and restore the latest base volumes |
 | Repetition control | `update(changes)`, `stop()` | Change future attacks or cancel repetition |
 | Pattern control | `update(changes)`, `stop()`, `getState()` | Edit, stop or inspect that pattern |
 | Pattern control | `addEventListener('end', listener)`, `removeEventListener('end', listener)` | Observe completion or stopping |
@@ -97,6 +99,16 @@ The [direct native reference](documentation/api.md) documents supported low-leve
 Operational rejection returns `false`. Finite tones and chords expose no individual stop identifier. Release a held note through its own control; stopping a repetition cancels future attacks while admitted finite attacks finish. Pattern stopping releases that pattern's voices. Release and processing tails may remain after a pattern's `end` event.
 
 Controls belong to the engine generation that created them. Shutdown invalidates them; old controls cannot affect playback after a restart. Sound definitions remain reusable.
+
+## Distance attenuation for moving sounds
+
+The development build adds optional native distance attenuation on Android and iOS. Check `synth.getContract().capabilities.distanceAttenuation` before using it. The original 2.0.0 release predates this feature.
+
+Give `bindDistance` a held note or an array of held notes, a source, a listener and a range in your scene's units. Native objects such as `ti.game` sprites keep moving independently of JavaScript. Plain `{ x, y }` objects provide fixed coordinates. The module also works without a game engine.
+
+For a source halfway to `maxDistance` with the default settings, the engine plays each layer at 25% of its current base amplitude. Changing a note's volume still works. Use `unbindDistance` to return to the latest base amplitude, or release each note normally. Stereo pan and binaural direction remain under your control.
+
+See [the API and gain formula](documentation/api.md#native-distance-attenuation), [a working example](documentation/examples.md#follow-a-moving-source) and [the integration guide](documentation/guide.md#follow-a-source-in-world-coordinates).
 
 ## Properties and units
 

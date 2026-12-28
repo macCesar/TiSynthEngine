@@ -110,6 +110,18 @@ Release on key up, touch cancellation, pause and owner close. Keep a rejected re
 
 Compatible live updates use 10 ms transitions and retain phase and envelope. Waveform, table, filter type, ADSR, variation, bus and priority are fixed at attack. See [held fields](sound-api.md#held-notes). Chords played as independent held notes have independent gain and admission; use the chord interpretation for an atomic finite group.
 
+## Follow a source in world coordinates
+
+Check `synth.getContract().capabilities.distanceAttenuation` first. The feature is available in the development build for both platforms. Apps that also ship the original 2.0.0 packages can keep their existing manual volume calculation as a fallback.
+
+1. Pick a listening point. Use a character for player-relative sound, or a camera target for a spectator. Keep the source, listener and radii in the same world units. A camera zoom should not change how far a sound carries.
+2. Start each sustained layer with `Sound.noteOn()`. Bind the live control or the group once. Pass native XY proxies to follow movement automatically. A plain JavaScript point is a fixed snapshot, useful for a stationary speaker or a listening point at the origin.
+3. Choose where the sound stays at full level and where it fades to silence. With `minDistance: 20` and `maxDistance: 100`, a source at 60 units has half amplitude with `'linear'` or quarter amplitude with `'quadratic'`.
+4. Update base volume for changes such as engine load. Let the binding apply the distance factor once. Continue sending pan or binaural direction when it changes. Rebind the same notes to switch listeners without retriggering the sound.
+5. Leave local player sounds unbound when both players share the speakers. To resume normal volume on a bound note, call `synth.unbindDistance(note)`. For a disappearing source, call `note.noteOff()` instead. Retry a rejected release as described in [held note cleanup](#hold-and-edit-a-voice).
+
+Binding does not require `ti.game`. Start with the [fixed point example](examples.md#follow-a-moving-source), then substitute two real sprites. For very large scenes, retire inaudible notes to keep the voice budget available. See [the API](api.md#native-distance-attenuation) for input validation, timing and cleanup.
+
 ## Choose the musical transport
 
 Use `playback.type: 'tone'` or `'chord'` for finite events, `'held'` for interaction, `'repeat'` for repeated finite attacks and `'pattern'` for ordered scores. All share the configured pool of up to 32 voices. Startup `maxSequences` reserves one through four pattern slots.
@@ -520,7 +532,7 @@ if (!synth.playSequence({
 
 ### Listen and measure
 
-Use stereo headphones and compare isolated broadband noise above/below before testing many collisions. Perceived elevation varies with the listener, headphones and spectrum; low sine tones are weak tests. The output is still stereo, with a front plane and no rear sources, distance attenuation, room reflections or head tracking. A 100% slider uses the modeled directional range; it does not guarantee strong localization for every person.
+Use stereo headphones and compare isolated broadband noise above/below before testing many collisions. Perceived elevation varies with the listener, headphones and spectrum. Low sine tones are weak tests. The output is stereo, with a front plane and no rear sources, room reflections or head tracking. A 100% slider uses the modeled directional range. Localization still varies by person. Use a [distance binding](#follow-a-source-in-world-coordinates) to vary amplitude independently of direction.
 
 Measure CPU cost on the intended device with realistic event overlap. The cost depends on concurrent spatial voices and their short tails; the total number of effects over a game does not determine it. Host replay supports comparisons but does not measure device CPU, battery, heat or underruns. See [the renderer](audio-engine.md#binaural-front-plane-renderer) and [diagnostic checks](troubleshooting.md#binaural-does-not-change-the-position).
 

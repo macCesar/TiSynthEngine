@@ -90,6 +90,12 @@ Each start returns an independent `{ update, noteOff }` control with private ide
 
 Release on touch cancellation, pause and owner teardown. A rejected release remains retryable; the [held ownership guidance](guide.md#hold-and-edit-a-voice) describes bounded recovery. After an accepted release, that control no longer updates or releases a second time. Ended or stolen voices retain the native no-op edit behavior while their control generation remains valid.
 
+### Native distance for held notes
+
+The optional `bindDistance` and `unbindDistance` module methods accept a Note or a group of Notes. Call them on live controls. Distance belongs to that execution and is absent from the Sound preset, playback overrides and serialized data. The same Sound can have one local note at full volume and another following a moving source. `note.update({ volume })` edits the underlying level. Unbinding restores that level without changing pitch or restarting the envelope.
+
+Check `getContract().capabilities.distanceAttenuation` when supporting released 2.0.0 packages. See [the distance contract](api.md#native-distance-attenuation) and [fixed and moving points](examples.md#follow-a-moving-source).
+
 ## Repetition
 
 ```javascript

@@ -174,6 +174,12 @@ Include the platform, OS version, device model, Titanium SDK version, module ver
 
 Use `createSound()` and its returned playback controls for held notes, repetitions and patterns. Detect `noteOn`/`noteOff`/`updateNote`, all four sequence methods and `setMasterProcessing` according to the feature needed. Install matching current Android/iOS packages, rebuild and reinstall the consumer app. A stale development binary may report the same version without the complete release API. See [capability detection](guide.md#detect-required-capabilities).
 
+## Distance does not change the volume
+
+Check `getContract().capabilities.distanceAttenuation` and the boolean result of `bindDistance`. The original 2.0.0 archives predate this feature. Install matching builds for each platform and rebuild the app. A plain JavaScript point is copied when bound. Use a supported native XY proxy for continuous movement or rebind after changing a fixed point.
+
+Verify that both positions share the same units and that the distance passes through the interval between the two radii. A note outside `maxDistance` is silent and still occupies a voice. If a sound gets too quiet, remove any second distance multiplier in your own volume updates. Test with `unbindDistance(note)` to hear the current base level. Panning and binaural coordinates are independent. See [the distance API](api.md#native-distance-attenuation).
+
 ## A held voice does not release or update
 
 Use the original positive `voiceId`, not the pitch or an ID that has already been reused. `noteOn` does not accept `duration` or temporal `*End` fields. `updateNote` cannot change source, filter type, table, quantization, ADSR or stereo-versus-spatial mode; restart with a new ID when those attack-time settings must change. Noise clock, one-pole cutoff, effect send and compatible stereo/spatial position support live edits. Changed continuous parameters ramp for 10 ms.
