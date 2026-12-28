@@ -51,6 +51,10 @@ int main(void) {
   synth_live_update(&live,SYNTH_DISTANCE_GAIN,values,4);
   for(int i=0;i<4;i++) synth_live_tick(&live);
   assert(live.value[LIVE_VOLUME]==.7);
+  values[LIVE_VOLUME]=.5; values[LIVE_PAN]=-.8;
+  synth_live_update(&live,SYNTH_DISTANCE_GAIN|(1u<<LIVE_PAN),values,4);
+  for(int i=0;i<4;i++) synth_live_tick(&live);
+  assert(live.nominalVolume==.7 && live.value[LIVE_VOLUME]==.35 && live.value[LIVE_PAN]==-.8);
   synth_live_init(&live,initial);
   assert(live.distanceGain==1 && live.nominalVolume==1);
   SynthLiveIdentity identity={0};

@@ -38,5 +38,5 @@ for (const source of [native, read('ios/Classes/TiSynthengineModule.m')]) {
   assert(source.includes('synth_effects_process_routed('), 'both callbacks use shared selective processing')
 }
 assert.deepEqual(Object.keys(require('../assets/ti.synthengine.js')).sort(),
-  ['bindDistance', 'createSound', 'getContract', 'setProcessing', 'unbindDistance'])
-console.log('API linkage: 25 legacy methods, 7 paired entry hooks, 5 shared exports, closed native option parity, JNI layout and shared core PASS')
+  ['bindDistance', 'bindSpatial', 'createSound', 'getContract', 'setProcessing', 'unbindDistance', 'unbindSpatial'])
+console.log('API linkage: 25 legacy methods, 7 paired entry hooks, 7 shared exports, closed native option parity, JNI layout and shared core PASS')

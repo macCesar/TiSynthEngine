@@ -29,9 +29,51 @@ static void heldPcmParity(void) {
 @interface MovingSource : NSObject
 @property (nonatomic, strong) NSNumber *x;
 @property (nonatomic, strong) NSNumber *y;
+@property (nonatomic, strong) NSNumber *rotation;
 @end
 @implementation MovingSource
 @end
+
+static void spatialTrackingRegression(void) {
+ RenderRig *r=rig(48000);
+ NSNumber *a=[r _allocateSoundNote:nil],*b=[r _allocateSoundNote:nil];
+ for(NSNumber *key in @[a,b]) {
+   NSMutableDictionary *options=[@{@"voiceId":key,@"frequency":@440,@"volume":@.2} mutableCopy];
+   if(key==b)options[@"spatialX"]=@0;
+   assert(([[r _soundHeld:@{@"operation":@"on",@"options":options}] boolValue]));
+ }
+ MovingSource *listener=[MovingSource new];listener.x=@0;listener.y=@0;listener.rotation=@0;
+ NSNumber *generation=[r _soundRuntime:nil][@"generation"];
+ NSDictionary *request=@{@"generation":generation,@"ids":@[a,b],@"source":@{@"x":@5,@"y":@0},
+    @"listener":listener,@"minDistance":@0,@"maxDistance":@10,@"curve":@"quadratic",
+    @"spatial":@YES,@"headingOffset":@0};
+ assert([[r _soundDistance:request] boolValue]);
+ float output[2048];
+ for(NSNumber *angle in @[@0,@90,@180,@(NAN),@0]) {
+   listener.rotation=angle;
+   for(int i=0;i<3;i++)[r drainSequenceEvents];
+   render(r,512,output,1);
+   for(int i=0;i<2;i++) {
+     SynthVoice *v=&r->voices[i];
+     if(isnan(angle.doubleValue)){assert(v->live.distanceGain==0);continue;}
+     assert(v->live.distanceGain==.25);
+     double radians=angle.doubleValue*M_PI/180;
+     if(v->held.voiceId==a.intValue)assert(fabs(v->pan-cos(radians))<1e-9);
+     else {
+       assert(v->spatial);
+       assert(fabs([r->voicePositions[b][0] doubleValue]-cos(radians))<1e-9);
+       assert(fabs([r->voicePositions[b][1] doubleValue]-sin(radians))<1e-9);
+     }
+   }
+ }
+ listener.x=@5;
+ for(int i=0;i<3;i++)[r drainSequenceEvents];
+ render(r,512,output,1);
+ assert([r->voicePositions[b][0] doubleValue]==0 && [r->voicePositions[b][1] doubleValue]==0);
+ assert(([[r _soundDistance:@{@"generation":generation,@"ids":@[a,b],@"remove":@YES}] boolValue]));
+ assert(!r->distanceBindings.count);
+ destroyRig(r);
+}
 
 static void distanceRegression(void) {
  RenderRig *r=rig(48000);
@@ -73,6 +115,7 @@ static void distanceRegression(void) {
 }
 
 int main(void) { @autoreleasepool {
+ spatialTrackingRegression();
  distanceRegression();
  RenderRig *cold=[RenderRig new];
  assert(([cold _validateSoundOptions:@{@"kind":@"processing",@"options":@{}}]==nil));

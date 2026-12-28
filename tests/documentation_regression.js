@@ -168,7 +168,13 @@ function nativeKeys (method, target) {
   assert(source, 'native validator exists: ' + method)
   const list = source.match(new RegExp('rejectUnknownOptions\\(' + target + ',([\\s\\S]*?)\\);'))
   assert(list, 'native allowlist exists: ' + method + '/' + target)
-  return [...new Set([...list[1].matchAll(/"(\w+)"/g)].map(match => match[1]))].sort()
+  let keys = list[1].trim()
+  if (/^\w+$/.test(keys)) {
+    const declaration = nativeContract.match(new RegExp('String\\[\\]\\s+' + keys + '\\s*=\\s*\\{([^}]*)\\}'))
+    assert(declaration, 'native allowlist constant exists: ' + keys)
+    keys = declaration[1]
+  }
+  return [...new Set([...keys.matchAll(/"(\w+)"/g)].map(match => match[1]))].sort()
 }
 
 for (const [method, validator] of [['start', 'Start'], ['playTone', 'Tone'],

@@ -4,7 +4,36 @@ import java.lang.reflect.Method;
 class SoundBoundaryRegression {
  static KrollDict d(Object... pairs) {KrollDict d=new KrollDict();for(int i=0;i<pairs.length;i+=2)d.put((String)pairs[i],pairs[i+1]);return d;}
  static void check(boolean condition) {if(!condition)throw new AssertionError();}
+ public static class Listener {
+  double rotation;
+  public float getX(){return 0;}
+  public float getY(){return 0;}
+  public float getRotation(){return (float)rotation;}
+ }
+ static void spatialRegression() throws Exception {
+  Listener listener=new Listener();
+  KrollDict request=d("source",d("x",5,"y",0),"listener",listener,"minDistance",0,"maxDistance",10,
+      "curve","quadratic","spatial",true,"headingOffset",0);
+  SynthDistance binding=new SynthDistance(new int[]{1,2},request);
+  check(binding.follows() && binding.gain()==.25 && binding.right==1 && binding.forward==0);
+  listener.rotation=90;
+  check(binding.gain()==.25 && Math.abs(binding.right)<1e-12 && binding.forward==1);
+  listener.rotation=180;
+  check(binding.gain()==.25 && binding.right==-1);
+  listener.rotation=Double.NaN;
+  check(Double.isNaN(binding.gain()));
+  listener.rotation=0;
+  check(binding.gain()==.25 && binding.right==1);
+  request.put("listener",d("x",0,"y",0,"rotation",90));
+  request.put("headingOffset",-90);
+  binding=new SynthDistance(new int[]{1},request);
+  check(!binding.follows() && binding.gain()==.25 && binding.right==1);
+  request.put("source",d("x",0,"y",0));
+  binding=new SynthDistance(new int[]{1},request);
+  check(binding.gain()==1 && binding.right==0 && binding.forward==0);
+ }
  public static void main(String[] args) throws Exception {
+  spatialRegression();
   TiSynthEngineModule m=new TiSynthEngineModule();
   check(m._validateSoundOptions(d("kind","tone","options",d("volume",.2)))==null);
   check(m._validateSoundOptions(d("kind","tone","options",d("volume",-1)))!=null);

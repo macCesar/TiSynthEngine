@@ -30,6 +30,22 @@ int main() {
     gain(1,SYNTH_DISTANCE_GAIN,1);
     assert(byId(r,1)->volume==attenuated*4);
   }
+  // Direction and attenuation arrive in one command, including on pending voices.
+  {
+    Rig r(2);
+    auto stereo=held(r,1), binaural=held(r,2);
+    binaural.spatial=true;
+    assert(!r.e().enqueue(stereo));assert(!r.e().enqueue(binaural));
+    Command c;c.type=SYNTH_CMD_HELD_UPDATE;c.voiceId=1;
+    c.liveMask=SYNTH_DISTANCE_GAIN|(1u<<LIVE_PAN);
+    c.liveValues[LIVE_VOLUME]=.5;c.liveValues[LIVE_PAN]=-.6;
+    assert(!r.e().enqueue(c));
+    c.voiceId=2;c.liveMask=SYNTH_DISTANCE_GAIN;
+    c.hasSpatialUpdate=true;c.spatialX=-.6;c.spatialY=.8;
+    assert(!r.e().enqueue(c));r.render(1024);
+    assert(byId(r,1)->pan==-.6 && byId(r,1)->live.distanceGain==.5);
+    assert(byId(r,2)->spatialX==-.6 && byId(r,2)->spatialY==.8 && byId(r,2)->live.distanceGain==.5);
+  }
   // Final protection bounds dense sums and resets once releases drain.
   for(double level:{.35,1.})for(int count:{4,16,32}) {
     Rig dense(32,1);

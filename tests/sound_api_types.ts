@@ -17,6 +17,12 @@ if (held && synth.getContract().capabilities.distanceAttenuation) {
   synth.bindDistance([held] as const, { ...options, curve: 'quadratic' });
   synth.bindDistance(held, options);
   synth.unbindDistance(held);
+  if (synth.getContract().capabilities.spatialTracking) {
+    synth.bindSpatial([held], { ...options, listener: { ...point, rotation: 90 }, headingOffset: -90 });
+    synth.unbindSpatial(held);
+    // @ts-expect-error rotation is numeric
+    synth.bindSpatial(held, { ...options, listener: { ...point, rotation: '90deg' } });
+  }
   // @ts-expect-error a playback definition is not a live note
   synth.bindDistance(heldSound, options);
   // @ts-expect-error the far radius is required

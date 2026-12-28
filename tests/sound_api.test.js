@@ -28,7 +28,7 @@ function rig() {
       validations.push(request);
       return nativeError(request.kind, request.options);
     },
-    getDefaults: () => ({ version: '2.0.0', capabilities: { variation: true }, waveTypes: { TRIANGLE: 3 }, defaults: { volume: 1 }, limits: {} }),
+    getDefaults: () => ({ version: '2.0.0', capabilities: { variation: true, spatialTracking: true }, waveTypes: { TRIANGLE: 3 }, defaults: { volume: 1 }, limits: {} }),
     addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
     removeEventListener(name, fn) { listeners.get(name)?.delete(fn); }
   };
@@ -74,6 +74,27 @@ test('held updates validate in one native call and still diagnose rejected patch
   assert.equal(note.update({ volume: 0.4 }), false);
   assert.equal(note.update({ volume: null }), false);
   assert.equal(note.update({ bogus: 1 }), false);
+});
+
+test('spatial tracking keeps proxy identity and follows held control ownership', () => {
+  const r = rig(), synth = r.native, sound = r.create({ playback: { type: 'held', frequencies: [330] } });
+  const a = sound.noteOn(), b = sound.noteOn({ spatialX: 0 });
+  const source = { x: 2, y: 1 }, listener = { x: 0, y: 0, rotation: 90 };
+  listener.self = listener;
+  const options = { source, listener, maxDistance: 20 };
+  assert.equal(synth.getContract().capabilities.spatialTracking, true);
+  assert.equal(synth.bindSpatial([a,b], options), true);
+  const req = r.calls.at(-1)[1];
+  assert.equal(req.listener, listener); assert.equal(req.source, source);
+  assert.equal(req.spatial, true); assert.equal(req.headingOffset, 0);
+  assert.deepEqual(plain(req.ids), [1,2]);
+  assert.throws(() => synth.bindDistance(a, { ...options, headingOffset: 1 }), /headingOffset/);
+  assert.throws(() => synth.bindSpatial(a, { ...options, headingOffset: Infinity }), /headingOffset/);
+  assert.throws(() => synth.bindSpatial(a, { ...options, listener: { x: 0, y: 0, rotation: NaN } }), /rotation/);
+  assert.equal(synth.unbindSpatial(a), true);
+  assert.equal(r.calls.at(-1)[1].remove, true);
+  assert.equal(b.noteOff(), true);
+  assert.equal(synth.bindSpatial(b, options), false);
 });
 
 test('distance groups preserve native endpoints and owned held identities', () => {
