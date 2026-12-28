@@ -23,7 +23,8 @@ def method(name):
         end += 1
     return source[match.start():end]
 
-names = ['pruneVoiceMetadata', 'drainSequenceEvents', 'publishSequence', 'publishSoundSequence',
+names = ['forgetDistance', 'publishDistance', 'enqueueCommand',
+         'pruneVoiceMetadata', 'drainSequenceEvents', 'publishSequence', 'publishSoundSequence',
          'maxFrequencyHz', 'acceptValidation', 'warnOnceMethod',
          'scheduleSequencePoll', 'cancelSequencePoll']
 methods = [body for name in names if (body := method(name))]
