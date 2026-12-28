@@ -606,6 +606,8 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
 @protocol TiSynthXY <NSObject>
 - (NSNumber *)x;
 - (NSNumber *)y;
+@optional
+- (NSNumber *)rotation;
 @end
 
 static double DistanceNumber(id value) {
@@ -637,7 +639,8 @@ static double DistanceAxis(id<TiSynthXY> point, BOOL horizontal) {
   id source, listener;
   NSMutableArray<NSNumber *> *ids;
   double nearDistance, farDistance, sent;
-  BOOL quadratic, follows;
+  BOOL quadratic, follows, spatial, readsRotation;
+  double heading, right, forward, sentRight, sentForward;
 }
 - (double)gain;
 @end
@@ -649,6 +652,17 @@ static double DistanceAxis(id<TiSynthXY> point, BOOL horizontal) {
   double dy=DistanceAxis(source,NO)-DistanceAxis(listener,NO);
   if(isnan(dx)||isnan(dy))return NAN;
   double d=hypot(dx,dy);
+  if(spatial) {
+    if(!isfinite(d))return NAN;
+    double degrees=heading;
+    if(readsRotation)degrees+=fmod(DistanceNumber([(id<TiSynthXY>)listener rotation]),360);
+    if(!isfinite(degrees))return NAN;
+    // World Y points down. Heading is clockwise from up.
+    double angle=degrees*(M_PI/180), c=cos(angle), s=sin(angle);
+    double x=d==0?0:dx/d, y=d==0?0:dy/d;
+    right=fmax(-1,fmin(1,x*c+y*s));
+    forward=fmax(-1,fmin(1,x*s-y*c));
+  }
   if(d<=nearDistance)return 1;
   if(d>=farDistance)return 0;
   double fraction=(farDistance-d)/(farDistance-nearDistance);
@@ -1312,7 +1326,7 @@ static double DistanceAxis(id<TiSynthXY> point, BOOL horizontal) {
     SynthVoice *v=&voices[i];
     if(!v->isActive || v->held.voiceId!=cmd->voiceId || v->voiceGeneration!=cmd->voiceGeneration)continue;
     if(cmd->type==SYNTH_CMD_HELD_OFF)synth_held_release(&v->held,v->currentEnvelope);
-    else if(cmd->liveMask==SYNTH_DISTANCE_GAIN || !(cmd->liveMask & ~synth_live_allowed(v->waveType,v->svf.type))) {
+    else if(synth_distance_command(cmd->liveMask) || !(cmd->liveMask & ~synth_live_allowed(v->waveType,v->svf.type))) {
       if(cmd->hasSendUpdate){v->effectSend=cmd->effectSend;synth_send_update(&v->send,v->bus,v->effectSend,effects.config.applyToMask,MAX(1,MsToSamples(10,engineSampleRate)));}
       if(cmd->hasSpatialUpdate&&v->spatial)synth_spatial_set_target(&v->spatialState,&cmd->preparedSpatial,MAX(1,MsToSamples(10,engineSampleRate)));
       synth_live_update(&v->live,cmd->liveMask,cmd->liveValues,MAX(1,MsToSamples(10,engineSampleRate)));
@@ -1922,21 +1936,33 @@ static double DistanceAxis(id<TiSynthXY> point, BOOL horizontal) {
 - (BOOL)publishDistance:(TiSynthDistance *)binding gain:(double)gain
 {
   if(!isfinite(gain))gain=0;
-  if(binding->sent!=gain) {
+  if(binding->sent!=gain || binding->sentRight!=binding->right || binding->sentForward!=binding->forward) {
     SynthCommand cmd;
     memset(&cmd,0,sizeof(cmd));
     cmd.type=SYNTH_CMD_HELD_UPDATE;
-    cmd.liveMask=SYNTH_DISTANCE_GAIN;
     cmd.liveValues[LIVE_VOLUME]=gain;
+    cmd.liveValues[LIVE_PAN]=binding->right;
+    BOOL prepared=NO;
     for(NSNumber *identifier in binding->ids) {
+      cmd.liveMask=SYNTH_DISTANCE_GAIN;
+      cmd.hasSpatialUpdate=binding->spatial && [voiceSpatialModes[identifier] boolValue];
+      if(cmd.hasSpatialUpdate && !prepared) {
+        cmd.spatialX=binding->right;
+        cmd.spatialY=binding->forward;
+        synth_spatial_prepare(&cmd.preparedSpatial,cmd.spatialX,cmd.spatialY,engineSampleRate);
+        prepared=YES;
+      } else if(binding->spatial && !cmd.hasSpatialUpdate)cmd.liveMask|=1u<<LIVE_PAN;
       cmd.voiceId=identifier.intValue;
       cmd.voiceGeneration=[voiceGenerations[identifier] unsignedLongLongValue];
       if([self enqueueCommand:cmd]) {
         binding->sent=-1; // retry the whole group after queue pressure
         return YES;
       }
+      if(cmd.hasSpatialUpdate)voicePositions[identifier]=@[@(cmd.spatialX),@(cmd.spatialY)];
     }
     binding->sent=gain;
+    binding->sentRight=binding->right;
+    binding->sentForward=binding->forward;
   }
   return binding->follows;
 }
@@ -1967,6 +1993,19 @@ static double DistanceAxis(id<TiSynthXY> point, BOOL horizontal) {
          !DistanceEndpoint(raw[@"source"]) || !DistanceEndpoint(raw[@"listener"]))return @NO;
       binding->source=raw[@"source"];
       binding->listener=raw[@"listener"];
+      binding->spatial=[raw[@"spatial"] isEqual:@YES];
+      if(binding->spatial) {
+        binding->heading=fmod(DistanceNumber(raw[@"headingOffset"]),360);
+        id listener=binding->listener;
+        if([listener isKindOfClass:NSDictionary.class]) {
+          if(listener[@"rotation"])binding->heading+=fmod(DistanceNumber(listener[@"rotation"]),360);
+        } else if([listener respondsToSelector:@selector(rotation)]) {
+          NSMethodSignature *signature=[listener methodSignatureForSelector:@selector(rotation)];
+          if(signature.numberOfArguments!=2 || signature.methodReturnType[0]!='@')return @NO;
+          binding->readsRotation=YES;
+        }
+        if(!isfinite(binding->heading))return @NO;
+      }
       binding->follows=![binding->source isKindOfClass:NSDictionary.class] ||
                        ![binding->listener isKindOfClass:NSDictionary.class];
     }

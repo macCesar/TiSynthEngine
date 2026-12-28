@@ -167,7 +167,9 @@ public class TiSynthEngineModule extends KrollModule {
     // One sample for all layers of a source. No timer for static positions or
     // for clients that never opt in. Only scalars enter the audio command queue.
     private final java.util.ArrayList<SynthDistance> distances = new java.util.ArrayList<>();
-    private final double[] distanceValues = new double[12]; // SYNTH_LIVE_COUNT
+    private static final int DISTANCE_GAIN = 1 << 12, PAN = 1 << 11, BINAURAL = 1 << 16;
+    private final double[] distanceValues = new double[12];
+    private final double[] spatialValues = new double[28];
     private boolean distanceScheduled;
     private final Runnable distancePoll = new Runnable() {
         public void run() {
@@ -205,16 +207,26 @@ public class TiSynthEngineModule extends KrollModule {
 
     private boolean publishDistance(SynthDistance binding, double gain) {
         if (!Double.isFinite(gain)) gain = 0;
-        if (binding.sent != gain) {
-            distanceValues[1] = gain; // LIVE_VOLUME
+        if (binding.sent != gain || binding.right != binding.sentRight || binding.forward != binding.sentForward) {
+            distanceValues[1] = spatialValues[1] = gain; // LIVE_VOLUME
+            distanceValues[11] = binding.right; // LIVE_PAN
+            spatialValues[24] = 1; // spatial update without modulation or send changes
+            spatialValues[25] = binding.right;
+            spatialValues[26] = binding.forward;
+            spatialValues[27] = Double.NaN;
             for (int j = 0; j < binding.count; ++j) {
-                if (synthThread.voiceCommand(6, binding.ids[j], 1 << distanceValues.length, distanceValues)) {
+                int id = binding.ids[j];
+                boolean binaural = binding.spatial && (synthThread.voiceMask(id) & BINAURAL) != 0;
+                int mask = DISTANCE_GAIN | (binding.spatial && !binaural ? PAN : 0);
+                if (synthThread.voiceCommand(6, id, mask, binaural ? spatialValues : distanceValues)) {
                     // A partially queued group must retry even if it moves back.
                     binding.sent = -1;
                     return true;
                 }
             }
             binding.sent = gain;
+            binding.sentRight = binding.right;
+            binding.sentForward = binding.forward;
         }
         return binding.follows();
     }
@@ -440,6 +452,7 @@ public class TiSynthEngineModule extends KrollModule {
         KrollDict capabilities=new KrollDict();capabilities.put("nativeSequence",true);capabilities.put("masterProcessing",true);capabilities.put("modulations",true);
         capabilities.put("toneRepetition",true);
         capabilities.put("distanceAttenuation",true);
+        capabilities.put("spatialTracking",true);
         capabilities.put("variation",true);
         result.put("variationSchemaVersion",1);
         result.put("capabilities",capabilities);

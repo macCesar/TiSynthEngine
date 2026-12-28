@@ -12,8 +12,12 @@ enum { LIVE_FREQUENCY, LIVE_VOLUME, LIVE_FILTER_HZ, LIVE_FILTER_Q,
 #define SYNTH_CMD_HELD_ON 4
 #define SYNTH_CMD_HELD_OFF 5
 #define SYNTH_CMD_HELD_UPDATE 6
-/* Internal, standalone command. It never becomes a public live parameter. */
+/* Internal gain command, optionally carrying stereo pan. It never becomes a public live parameter. */
 #define SYNTH_DISTANCE_GAIN (1u << SYNTH_LIVE_COUNT)
+
+static inline int synth_distance_command(uint32_t mask) {
+  return mask==SYNTH_DISTANCE_GAIN || mask==(SYNTH_DISTANCE_GAIN | (1u<<LIVE_PAN));
+}
 
 typedef struct {
   int32_t voiceId;
@@ -57,9 +61,9 @@ static inline void synth_live_init(SynthLive *s, const double *values) {
 }
 static inline void synth_live_update(SynthLive *s, uint32_t mask, const double *values, int frames) {
   if (frames < 1) frames=1;
-  if (mask==SYNTH_DISTANCE_GAIN) {
+  if (synth_distance_command(mask)) {
     s->distanceGain=values[LIVE_VOLUME];
-    mask=1u<<LIVE_VOLUME;
+    mask=(mask & ~SYNTH_DISTANCE_GAIN) | (1u<<LIVE_VOLUME);
   } else if (mask & (1u<<LIVE_VOLUME)) s->nominalVolume=values[LIVE_VOLUME];
   for(int i=0;i<SYNTH_LIVE_COUNT;i++) if (mask & (1u<<i)) {
     const double target=i==LIVE_VOLUME ? s->nominalVolume*s->distanceGain : values[i];

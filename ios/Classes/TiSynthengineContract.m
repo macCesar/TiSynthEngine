@@ -628,7 +628,7 @@ static NSDictionary *ValidateVariation(NSDictionary *options,double frequency,do
 {
   return @{
     @"version": @"2.0.0",
-    @"capabilities": @{@"variation":@YES,@"toneRepetition":@YES,@"distanceAttenuation":@YES},
+    @"capabilities": @{@"variation":@YES,@"toneRepetition":@YES,@"distanceAttenuation":@YES,@"spatialTracking":@YES},
     @"variationSchemaVersion":@1,
     @"defaults": @{
       @"maxVoices": @(ContractDefaultMaxVoices), @"maxSequences": @1, @"timeUnit": @"beats", @"gate": @0.8, @"loop": @NO, @"bus": @"effects", @"priority": @0,
