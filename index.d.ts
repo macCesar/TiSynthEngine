@@ -47,7 +47,7 @@ declare namespace synth {
   }
   interface Defaults {
     version: string;
-    capabilities: { variation: true; toneRepetition: true; distanceAttenuation: true; [key: string]: boolean };
+    capabilities: { variation: true; toneRepetition: true; distanceAttenuation: true; spatialTracking: true; [key: string]: boolean };
     variationSchemaVersion: 1;
     limits: Record<string, { min: number; max: number }>;
     defaults: Record<string, unknown>;
@@ -181,6 +181,15 @@ declare namespace synth {
     saturation?: { enabled?: boolean; drive?: number; mix?: number };
   }
   function createSound(preset: SoundPreset): Sound;
+  interface SpatialOptions extends DistanceOptions {
+    listener: DistancePoint & { readonly rotation?: number };
+    /** Degrees clockwise from up, added to the listener's rotation. */
+    headingOffset?: number;
+  }
+  /** Track distance and direction in the voice's existing stereo or binaural mode. */
+  function bindSpatial(controls: Note | readonly Note[], options: SpatialOptions): boolean;
+  /** Stop tracking, keep the last direction and restore the current base volume. */
+  function unbindSpatial(controls: Note | readonly Note[]): boolean;
   /** Follow one source for one or more live notes. Rebinding replaces their previous distance settings. */
   function bindDistance(controls: Note | readonly Note[], options: DistanceOptions): boolean;
   /** Stop following and ramp to each note's current base volume. */

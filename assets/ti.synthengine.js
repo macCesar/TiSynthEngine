@@ -277,10 +277,12 @@ function distanceRequest(engine, controls) {
   }
   return { ids, generation };
 }
-exports.bindDistance = function bindDistance(controls, options) {
-  const request = distanceRequest(this, controls);
+function bindSource(engine, controls, options, spatial) {
+  const request = distanceRequest(engine, controls);
   if (!request) return false;
-  keys(options, ['source', 'listener', 'minDistance', 'maxDistance', 'curve'], 'distance');
+  const fields = ['source', 'listener', 'minDistance', 'maxDistance', 'curve'];
+  if (spatial) fields.push('headingOffset');
+  keys(options, fields, spatial ? 'spatial' : 'distance');
   const { source, listener, minDistance = 0, maxDistance, curve = 'quadratic' } = options;
   for (const key of ['source', 'listener']) {
     const point = options[key];
@@ -290,13 +292,27 @@ exports.bindDistance = function bindDistance(controls, options) {
   if (!Number.isFinite(minDistance) || minDistance < 0) fail('minDistance', 'expected a non-negative distance');
   if (!Number.isFinite(maxDistance) || maxDistance <= minDistance) fail('maxDistance', 'must exceed minDistance');
   if (curve !== 'linear' && curve !== 'quadratic') fail('curve', 'expected linear or quadratic');
+  if (spatial) {
+    const { headingOffset = 0 } = options;
+    if (!Number.isFinite(headingOffset)) fail('headingOffset', 'expected finite degrees');
+    if (listener.rotation !== undefined && !Number.isFinite(listener.rotation)) fail('listener.rotation', 'expected finite degrees');
+    request.spatial = true;
+    request.headingOffset = headingOffset;
+  }
   // Preserve native object identity. Plain JS points cross as snapshots.
-  return !!this._soundDistance({ ...request, source, listener, minDistance, maxDistance, curve });
+  return !!engine._soundDistance({ ...request, source, listener, minDistance, maxDistance, curve });
+}
+exports.bindDistance = function bindDistance(controls, options) {
+  return bindSource(this, controls, options, false);
+};
+exports.bindSpatial = function bindSpatial(controls, options) {
+  return bindSource(this, controls, options, true);
 };
 exports.unbindDistance = function unbindDistance(controls) {
   const request = distanceRequest(this, controls);
   return !!request && !!this._soundDistance({ ...request, remove: true });
 };
+exports.unbindSpatial = exports.unbindDistance;
 exports.createSound = function createSound(definition) {
   const engine = this;
   let preset = copy(definition, 'preset'), compiledPreset = compile(engine, preset, false);
