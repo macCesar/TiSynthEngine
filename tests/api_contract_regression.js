@@ -14,16 +14,20 @@ const methods = ['start', 'shutdown', 'getDefaults', 'playTone', 'playChord',
   'stopSequence', 'getSequenceState', 'setTempo', 'setMasterProcessing',
   'setVolume', 'stopAll', 'getStats', 'resetStats', 'setStatsEnabled',
   'repeatTone', 'updateNote', 'updateTone', 'stopTone', 'enableStats', 'disableStats',
-  '_soundRuntime', '_validateSoundOptions', '_soundNoteToMidi', '_allocateSoundNote', '_soundHeld', '_updateSoundOptions'].sort()
+  '_soundRuntime', '_validateSoundOptions', '_soundNoteToMidi', '_allocateSoundNote', '_soundHeld', '_soundDistance', '_updateSoundOptions'].sort()
 assert.deepEqual([...java.matchAll(/@Kroll\.method\s+public\s+(?:synchronized\s+)?(?:boolean|int|void|KrollDict|Object)\s+(\w+)\(/g)].map(m => m[1]).sort(), methods)
 assert.deepEqual([...objc.matchAll(/- \((?:NSDictionary \*|NSNumber \*|void)\)(\w+):/g)].map(m => m[1]).sort(), methods)
 for (const validator of ['Start', 'SetVolume', 'Tone', 'Chord', 'NoteOn', 'NoteOff', 'UpdateVoice']) {
   const a = contractJava.split('static Validation validate' + validator + '(')[1]
   const b = contractIos.split('+ (NSDictionary *)validate' + validator + ':')[1]
   assert(a && b, 'both contracts implement ' + validator)
-  const ja = a.match(/rejectUnknownOptions\(options,([\s\S]*?)\);/)[1]
+  const args = a.match(/rejectUnknownOptions\(options,([\s\S]*?)\);/)[1].trim()
+  const ja = /^\w+$/.test(args)
+    ? contractJava.match(new RegExp('String\\[\\]\\s+' + args + '\\s*=\\s*\\{([^}]*)\\}'))[1]
+    : args
   const ib = b.match(/RejectUnknownOptions\(options,\s*@\[([\s\S]*?)\]\)/)[1]
   const keys = s => [...s.matchAll(/@?"(\w+)"/g)].map(m => m[1]).sort()
+  assert(keys(ja).length, validator + ' Java allowlist found')
   assert.deepEqual(keys(ja), keys(ib), validator + ' public allowlist parity')
 }
 const thread = read('android/src/ti/synthengine/SynthThread.java')
@@ -33,5 +37,6 @@ for (const source of [native, read('ios/Classes/TiSynthengineModule.m')]) {
   assert(source.includes('#include "../../shared/synth_transport.h"'), 'both callbacks use shared transport')
   assert(source.includes('synth_effects_process_routed('), 'both callbacks use shared selective processing')
 }
-assert.deepEqual(Object.keys(require('../assets/ti.synthengine.js')).sort(), ['createSound', 'getContract', 'setProcessing'])
-console.log('API linkage: 25 legacy methods, 6 paired entry hooks, 3 shared exports, closed native option parity, JNI layout and shared core PASS')
+assert.deepEqual(Object.keys(require('../assets/ti.synthengine.js')).sort(),
+  ['bindDistance', 'createSound', 'getContract', 'setProcessing', 'unbindDistance'])
+console.log('API linkage: 25 legacy methods, 7 paired entry hooks, 5 shared exports, closed native option parity, JNI layout and shared core PASS')

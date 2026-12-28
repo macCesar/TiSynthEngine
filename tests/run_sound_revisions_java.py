@@ -17,6 +17,10 @@ old='return nativeHandle!=0 && nativePublishSequence(nativeHandle,id,packet,rest
 bridge=bridge.replace(old,'lastSequence=packet.clone(); lastRestart=restart; return true;')
 old='return nativeHandle==0?null:nativeSequenceState(nativeHandle,id);';assert bridge.count(old)==1
 bridge=bridge.replace(old,'return new double[8];')
+old='return nativeHandle==0 ? -1 : nativeVoiceMask(nativeHandle,voiceId);';assert bridge.count(old)==1
+bridge=bridge.replace(old,'return SoundRevisionRegression.alive.contains(voiceId) ? 4095 : -1;')
+old='return nativeHandle==0 || nativeVoiceCommand(nativeHandle,type,voiceId,mask,values);';assert bridge.count(old)==1
+bridge=bridge.replace(old,'return SoundRevisionRegression.capture(type,voiceId,mask,values);')
 source=(root/'tests/run_stats_java.py').read_text()
 source=source.replace(' for name,text in sources.items():'," sources['ti/synthengine/SoundRevisionRegression.java']=(root/'tests/sound_revisions_java.java').read_text()\n sources['ti/synthengine/SynthThread.java']=bridge\n for name,text in sources.items():")
 source=source.replace("'SynthThread.java',",'')

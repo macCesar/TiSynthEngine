@@ -27,6 +27,7 @@ METHODS = ["clearVoices", "updatePanGainsForVoice", "findTailSlot",
 OPTIONAL_METHODS = ["playSequence", "updateSequence", "publishSoundSequence", "_updateSoundOptions", "repeatTone", "prepareTone", "publishRepeatingTone", "renderToneFrame", "updateTone", "stopTone",
                     "updateNote", "enableStats", "disableStats", "initializeSoundIdentity", "heldIdentifier", "pruneHeldAliases",
                     "_allocateSoundNote", "_soundRuntime", "_soundNoteToMidi", "_soundHeld", "_validateSoundOptions",
+                    "forgetDistance", "publishDistance", "_soundDistance",
                     "invalidateSoundControls", "setVolume", "setTempo"]
 EVENT_METHODS = ["scheduleSequencePoll", "cancelSequencePoll", "drainSequenceEvents"]
 

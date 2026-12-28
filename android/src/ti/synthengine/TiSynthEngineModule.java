@@ -85,6 +85,7 @@ public class TiSynthEngineModule extends KrollModule {
     }
     @Kroll.method public synchronized boolean _soundHeld(KrollDict request) {
         if(request==null||!(request.get("options") instanceof java.util.Map))return false;
+        if(request.containsKey("generation") && !currentGeneration(request.get("generation")))return false;
         KrollDict options=optionDictionary(request.get("options"),null);
         Object id=options.get("voiceId");
         if(!(id instanceof Number)||((Number)id).doubleValue()<=nextSoundNote||((Number)id).doubleValue()>Integer.MAX_VALUE||claimedHeldIds.contains(((Number)id).intValue()))return false;
@@ -153,7 +154,98 @@ public class TiSynthEngineModule extends KrollModule {
         }
         return reject(0);
     }
+    private boolean currentGeneration(Object value) {
+        return value instanceof Number && ((Number)value).doubleValue() == soundGeneration;
+    }
+
+    // One sample for all layers of a source. No timer for static positions or
+    // for clients that never opt in. Only scalars enter the audio command queue.
+    private final java.util.ArrayList<SynthDistance> distances = new java.util.ArrayList<>();
+    private final double[] distanceValues = new double[12]; // SYNTH_LIVE_COUNT
+    private boolean distanceScheduled;
+    private final Runnable distancePoll = new Runnable() {
+        public void run() {
+            synchronized (TiSynthEngineModule.this) {
+                distanceScheduled = false;
+                for (int i = distances.size() - 1; i >= 0; --i) {
+                    SynthDistance binding = distances.get(i);
+                    for (int j = binding.count - 1; j >= 0; --j) {
+                        int id = binding.ids[j];
+                        if (synthThread == null || synthThread.voiceMask(id) < 0) binding.remove(id);
+                    }
+                    if (binding.count == 0 || !publishDistance(binding, binding.gain())) distances.remove(i);
+                }
+                scheduleDistance();
+            }
+        }
+    };
+
+    private void scheduleDistance() {
+        if (!distances.isEmpty() && !distanceScheduled)
+            distanceScheduled = sequenceEvents.postDelayed(distancePoll, 30);
+    }
+
+    private void forgetDistance(int id) {
+        for (int i = distances.size() - 1; i >= 0; --i) {
+            SynthDistance binding = distances.get(i);
+            binding.remove(id);
+            if (binding.count == 0) distances.remove(i);
+        }
+        if (distances.isEmpty() && distanceScheduled) {
+            sequenceEvents.removeCallbacks(distancePoll);
+            distanceScheduled = false;
+        }
+    }
+
+    private boolean publishDistance(SynthDistance binding, double gain) {
+        if (!Double.isFinite(gain)) gain = 0;
+        if (binding.sent != gain) {
+            distanceValues[1] = gain; // LIVE_VOLUME
+            for (int j = 0; j < binding.count; ++j) {
+                if (synthThread.voiceCommand(6, binding.ids[j], 1 << distanceValues.length, distanceValues)) {
+                    // A partially queued group must retry even if it moves back.
+                    binding.sent = -1;
+                    return true;
+                }
+            }
+            binding.sent = gain;
+        }
+        return binding.follows();
+    }
+
+    @Kroll.method public synchronized boolean _soundDistance(KrollDict request) {
+        if (synthThread == null || request == null || !currentGeneration(request.get("generation")) ||
+                !(request.get("ids") instanceof Object[])) return false;
+        Object[] requested = (Object[])request.get("ids");
+        if (requested.length == 0 || requested.length > MAX_VOICES_LIMIT) return false;
+        int[] ids = new int[requested.length];
+        for (int i = 0; i < requested.length; ++i) {
+            if (!(requested[i] instanceof Number)) return false;
+            Number value = (Number)requested[i];
+            int id = value.intValue();
+            if (value.doubleValue() != id || id <= nextSoundNote || claimedHeldIds.contains(id) ||
+                    synthThread.voiceMask(id) < 0) return false;
+            for (int j = 0; j < i; ++j) if (ids[j] == id) return false;
+            ids[i] = id;
+        }
+        final SynthDistance binding;
+        try {
+            binding = new SynthDistance(ids, request);
+        } catch (ReflectiveOperationException | RuntimeException invalid) {
+            return false;
+        }
+        double gain = binding.gain();
+        if (!Double.isFinite(gain)) return false;
+        for (int id : ids) forgetDistance(id);
+        if (publishDistance(binding, gain)) distances.add(binding);
+        scheduleDistance();
+        return true;
+    }
+
     private void invalidateSoundControls() {
+        distances.clear();
+        sequenceEvents.removeCallbacks(distancePoll);
+        distanceScheduled = false;
         soundGeneration++;KrollDict event=new KrollDict();event.put("generation",soundGeneration);fireEvent("_soundinvalidate",event);
     }
     private boolean statsEnabled;
@@ -341,6 +433,7 @@ public class TiSynthEngineModule extends KrollModule {
         KrollDict result = new KrollDict();
         KrollDict capabilities=new KrollDict();capabilities.put("nativeSequence",true);capabilities.put("masterProcessing",true);capabilities.put("modulations",true);
         capabilities.put("toneRepetition",true);
+        capabilities.put("distanceAttenuation",true);
         capabilities.put("variation",true);
         result.put("variationSchemaVersion",1);
         result.put("capabilities",capabilities);
@@ -450,6 +543,7 @@ public class TiSynthEngineModule extends KrollModule {
         int identifier=heldIdentifier(((Number)options.get("voiceId")).intValue());
         if(identifier==0)return reject(2);
         boolean full=synthThread.voiceCommand(5,identifier,0,null);
+        if(!full && !distances.isEmpty()) forgetDistance(identifier);
         if(full)reject(2); return !full;
     }
 

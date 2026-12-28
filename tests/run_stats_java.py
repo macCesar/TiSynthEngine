@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as folder:
  'android/os/Handler.java':'package android.os; public class Handler { public Handler(Looper l){} public boolean post(Runnable r){return true;} public boolean postDelayed(Runnable r,long t){return true;} public void removeCallbacks(Runnable r){} }',
  'android/app/Activity.java':'package android.app; public class Activity {}',
  'android/util/Log.java':'package android.util; public class Log { public static int w(String t,String m){return 0;} }',
- 'org/appcelerator/kroll/KrollDict.java':'package org.appcelerator.kroll; public class KrollDict extends java.util.HashMap<String,Object> { public KrollDict(){} public KrollDict(java.util.HashMap<String,Object> m){super(m);} }',
+ 'org/appcelerator/kroll/KrollDict.java':'package org.appcelerator.kroll; public class KrollDict extends java.util.HashMap<String,Object> { public KrollDict(){} public KrollDict(java.util.Map<? extends String,? extends Object> m){super(m);} }',
  'org/appcelerator/kroll/KrollModule.java':'package org.appcelerator.kroll; public class KrollModule { public void fireEvent(String n,KrollDict d){} public void onDestroy(android.app.Activity a){} }',
  'org/appcelerator/kroll/annotations/Kroll.java':'package org.appcelerator.kroll.annotations; public class Kroll { public @interface module { String name(); String id(); } public @interface method {} }',
  'ti/synthengine/StatsApiRegression.java':'''package ti.synthengine;
@@ -77,5 +77,5 @@ public class StatsApiRegression {
  for name,text in sources.items():
   f=p/name;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(text)
  native=root/'android/src/ti/synthengine'
- subprocess.run(['javac','-d',folder,*map(str,p.rglob('*.java')),*map(str,[native/n for n in ['SynthContract.java','SynthStudioContract.java','SynthDsp.java','SynthThread.java','TiSynthEngineModule.java']])],check=True)
+ subprocess.run(['javac','-d',folder,*map(str,p.rglob('*.java')),*map(str,[native/n for n in ['SynthContract.java','SynthStudioContract.java','SynthDsp.java','SynthThread.java','SynthDistance.java','TiSynthEngineModule.java']])],check=True)
  subprocess.run(['java','-cp',folder,'ti.synthengine.StatsApiRegression'],check=True)

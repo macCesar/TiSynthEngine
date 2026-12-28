@@ -11,6 +11,17 @@ sound.set({ sound: { pan: null, variation: { amount: 0.5 } }, playback: { notes:
 const finite: boolean = sound.play({ type: 'tone', frequencies: [440] });
 const heldSound = synth.createSound({ playback: { type: 'held', notes: ['C4'] } });
 const held: synth.Note | false = heldSound.play({ type: 'held' });
+if (held && synth.getContract().capabilities.distanceAttenuation) {
+  const point: synth.DistancePoint = { x: 3, y: 4 };
+  const options: synth.DistanceOptions = { source: point, listener: { x: 0, y: 0 }, maxDistance: 10 };
+  synth.bindDistance([held] as const, { ...options, curve: 'quadratic' });
+  synth.bindDistance(held, options);
+  synth.unbindDistance(held);
+  // @ts-expect-error a playback definition is not a live note
+  synth.bindDistance(heldSound, options);
+  // @ts-expect-error the far radius is required
+  synth.bindDistance(held, { source: point, listener: point });
+}
 if (held) {
   held.update({ notes: [64], volume: 0.1 });
   held.noteOff();

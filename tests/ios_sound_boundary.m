@@ -26,7 +26,54 @@ static void heldPcmParity(void) {
   destroyRig(old);destroyRig(modern);
  }
 }
+@interface MovingSource : NSObject
+@property (nonatomic, strong) NSNumber *x;
+@property (nonatomic, strong) NSNumber *y;
+@end
+@implementation MovingSource
+@end
+
+static void distanceRegression(void) {
+ RenderRig *r=rig(48000);
+ NSNumber *a=[r _allocateSoundNote:nil],*b=[r _allocateSoundNote:nil];
+ for(NSNumber *key in @[a,b]) {
+   assert(([[r _soundHeld:@{@"operation":@"on",@"options":@{@"voiceId":key,@"frequency":@440,@"volume":@.2}}] boolValue]));
+ }
+ MovingSource *source=[MovingSource new];source.x=@3;source.y=@4;
+ NSNumber *generation=[r _soundRuntime:nil][@"generation"];
+ NSMutableDictionary *request=[@{@"generation":generation,@"ids":@[a,b],@"source":source,
+    @"listener":@{@"x":@0,@"y":@0},@"minDistance":@0,@"maxDistance":@10,@"curve":@"quadratic"} mutableCopy];
+ assert([[r _soundDistance:request] boolValue]);
+ float output[2048];
+ render(r,512,output,1);
+ for(int i=0;i<2;i++)assert(r->voices[i].live.distanceGain==.25);
+ request[@"ids"]=@[a,a];assert(![[r _soundDistance:request] boolValue]);
+ request[@"ids"]=@[a];request[@"maxDistance"]=@0;assert(![[r _soundDistance:request] boolValue]);
+ assert(r->distanceBindings.count==1);
+ source.x=@6;source.y=@8;
+ for(int i=0;i<3;i++)[r drainSequenceEvents];
+ render(r,512,output,1);
+ for(int i=0;i<2;i++)assert(r->voices[i].volume==0);
+ assert(([[r _soundHeld:@{@"operation":@"update",@"generation":generation,@"options":@{@"voiceId":a,@"volume":@.1}}] boolValue]));
+ assert(([[r _soundDistance:@{@"generation":generation,@"ids":@[a],@"remove":@YES}] boolValue]));
+ render(r,512,output,1);
+ for(int i=0;i<2;i++) {
+   SynthVoice *v=&r->voices[i];
+   assert(v->live.value[LIVE_VOLUME]==(v->held.voiceId==a.intValue?.1:0));
+ }
+ assert(([[r _soundHeld:@{@"operation":@"off",@"options":@{@"voiceId":b}}] boolValue]));
+ assert(!r->distanceBindings.count);
+ request[@"maxDistance"]=@10;request[@"curve"]=@"linear";
+ source.x=@0;source.y=@5;
+ assert([[r _soundDistance:request] boolValue]);render(r,512,output,1);
+ for(int i=0;i<2;i++)if(r->voices[i].held.voiceId==a.intValue)assert(r->voices[i].live.distanceGain==.5);
+ [r stopAll:nil];assert(!r->distanceBindings.count);
+ assert(![[r _soundDistance:request] boolValue]);
+ destroyRig(r);
+}
+
 int main(void) { @autoreleasepool {
+ distanceRegression();
  RenderRig *cold=[RenderRig new];
  assert(([cold _validateSoundOptions:@{@"kind":@"processing",@"options":@{}}]==nil));
  heldPcmParity();

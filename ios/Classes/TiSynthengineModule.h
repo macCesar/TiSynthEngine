@@ -11,6 +11,7 @@
 - (NSNumber *)_soundNoteToMidi:(id)args;
 - (NSNumber *)_allocateSoundNote:(id)args;
 - (NSNumber *)_soundHeld:(id)args;
+- (NSNumber *)_soundDistance:(id)args;
 - (NSNumber *)_updateSoundOptions:(id)args;
 
 - (NSDictionary *)getStats:(id)args;

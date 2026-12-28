@@ -15,6 +15,11 @@ function rig() {
     return null;
   }
   const native = {
+    _soundDistance(request) {
+      bridge.push('_soundDistance');
+      calls.push(['_soundDistance', request]);
+      return running && request.generation === generation && !reject;
+    },
     _soundRuntime: () => { bridge.push('_soundRuntime'); return { generation, running }; },
     _allocateSoundNote: () => { bridge.push('_allocateSoundNote'); return next++; },
     _soundNoteToMidi: note => { bridge.push('_soundNoteToMidi'); return ({ C4: 60, E4: 64, G4: 67, D4: 62 })[note]; },
@@ -23,13 +28,14 @@ function rig() {
       validations.push(request);
       return nativeError(request.kind, request.options);
     },
-    getDefaults: () => ({ version: '2.0.0', capabilities: { variation: true }, defaults: { volume: 1 }, limits: {} }),
+    getDefaults: () => ({ version: '2.0.0', capabilities: { variation: true }, waveTypes: { TRIANGLE: 3 }, defaults: { volume: 1 }, limits: {} }),
     addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
     removeEventListener(name, fn) { listeners.get(name)?.delete(fn); }
   };
   for (const method of ['playTone', 'playChord', 'repeatTone', 'playSequence', 'updateTone', 'stopTone', 'updateSequence', 'stopSequence', '_soundHeld', 'setMasterProcessing']) {
     native[method] = options => {
       bridge.push(method);
+      if (method === '_soundHeld' && options.generation !== undefined && options.generation !== generation) return false;
       calls.push([method, JSON.parse(JSON.stringify(options))]);
       if (!running || reject) return false;
       // Production native entry points themselves validate before admission.
@@ -52,6 +58,82 @@ function rig() {
     emit(name, event) { for (const fn of listeners.get(name) || []) fn(event); } };
 }
 const plain = value => JSON.parse(JSON.stringify(value));
+
+test('held updates validate in one native call and still diagnose rejected patches', () => {
+  const r = rig(), note = r.create({ playback: { frequencies: [440] } }).noteOn();
+  r.bridge.length = 0;
+  assert.equal(note.update({ volume: 0.25, frequencies: [330] }), true);
+  assert.deepEqual(r.bridge, ['_soundHeld']);
+  assert.equal(note.update({ pan: -0.5 }), true);
+  assert.deepEqual(r.calls.at(-1)[1].options, { voiceId: 1, pan: -0.5 });
+  assert.throws(() => note.update({ frequencies: [440], notes: ['A4'] }), /cannot combine/);
+  assert.throws(() => note.update({ volume: null }), /concrete/);
+  assert.throws(() => note.update({}), /at least one/);
+  assert.throws(() => note.update({ volume: -1 }), /volume/);
+  r.restart();
+  assert.equal(note.update({ volume: 0.4 }), false);
+  assert.equal(note.update({ volume: null }), false);
+  assert.equal(note.update({ bogus: 1 }), false);
+});
+
+test('distance groups preserve native endpoints and owned held identities', () => {
+  const r = rig(), synth = r.native, sound = r.create({ playback: { type: 'held', frequencies: [330] } });
+  const a = sound.noteOn(), b = sound.play();
+  const source = { x: 3, y: 4 }, listener = { x: 0, y: 0 };
+  source.self = source; // copying a native proxy would traverse unrelated state
+  assert.equal(synth.getContract().capabilities.distanceAttenuation, true);
+  assert.equal(synth.bindDistance([a, b], { source, listener, maxDistance: 20 }), true);
+  const req = r.calls.at(-1)[1];
+  assert.deepEqual(plain(req.ids), [1, 2]);
+  assert.equal(req.source, source); assert.equal(req.listener, listener);
+  assert.equal(req.minDistance, 0); assert.equal(req.curve, 'quadratic');
+  assert.equal(synth.unbindDistance(a), true);
+  assert.deepEqual(plain(r.calls.at(-1)[1]), { ids: [1], generation: 1, remove: true });
+  assert.equal(b.noteOff(), true); assert.equal(synth.unbindDistance([a, b]), false);
+  r.restart(); assert.equal(synth.bindDistance(a, { source, listener, maxDistance: 40 }), false);
+});
+
+test('distance example starts silently, rebinds, and retains its note after a rejected release', () => {
+  const r = rig(), synth = r.native;
+  const emitter = require('../example/lib/distance').createEmitter(synth);
+  const source = { x: 60, y: 0 }, listener = { x: 0, y: 0 };
+  assert.equal(emitter.start(source, listener), true);
+  assert.equal(r.calls[0][1].options.volume, 0);
+  assert.equal(r.calls[1][0], '_soundDistance');
+  assert.equal(r.calls[2][1].options.volume, 0.2);
+  assert.equal(emitter.start(source, listener), false);
+  assert.equal(emitter.bind(listener, source), true);
+  assert.equal(r.calls.at(-1)[1].listener, source);
+  assert.equal(emitter.unbind(), true);
+  const held = synth._soundHeld;
+  synth._soundHeld = () => false;
+  assert.equal(emitter.stop(), false);
+  synth._soundHeld = held;
+  assert.equal(emitter.stop(), true);
+  assert.equal(emitter.stop(), true);
+  synth._soundDistance = () => false;
+  assert.equal(emitter.start(source, listener), false);
+  assert.equal(r.calls.at(-1)[1].operation, 'off');
+  delete synth._soundDistance;
+  const before = r.calls.length;
+  assert.equal(emitter.start(source, listener), false);
+  assert.equal(r.calls.length, before);
+});
+
+test('distance rejects invalid groups and ranges before sending a request', () => {
+  const r = rig(), note = r.create({ playback: { frequencies: [440] } }).noteOn();
+  const other = rig().create({ playback: { frequencies: [330] } }).noteOn();
+  const options = { source: { x: 1, y: 2 }, listener: { x: -1, y: -2 }, maxDistance: 30 };
+  r.bridge.length = 0;
+  for (const v of [[], [note, note], [note, other], 1, {}, false]) {
+    assert.throws(() => r.native.bindDistance(v, options), /controls/);
+  }
+  for (const patch of [{ maxDistance: NaN }, { minDistance: -1 }, { minDistance: 30 },
+    { source: { x: 1 } }, { listener: { x: Infinity, y: 0 } }, { curve: 'other' }, { depth: 1 }]) {
+    assert.throws(() => r.native.bindDistance(note, { ...options, ...patch }), /TiSynth/);
+  }
+  assert.deepEqual(r.bridge, []);
+});
 
 test('exports a reusable sound API', () => {
   const r = rig(); assert.equal(typeof r.native.createSound, 'function');

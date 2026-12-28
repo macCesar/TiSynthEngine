@@ -601,7 +601,64 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
  return (uint32_t)numeric;
 }
 
+// Only the control thread resolves native endpoints. No Titanium callbacks
+// or references to Foundation objects enter the render loop.
+@protocol TiSynthXY <NSObject>
+- (NSNumber *)x;
+- (NSNumber *)y;
+@end
+
+static double DistanceNumber(id value) {
+  if(![value isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)value)==CFBooleanGetTypeID())return NAN;
+  double d=[value doubleValue];
+  return isfinite(d)?d:NAN;
+}
+
+static BOOL DistanceEndpoint(id value) {
+  if([value isKindOfClass:NSDictionary.class])
+    return isfinite(DistanceNumber(value[@"x"])) && isfinite(DistanceNumber(value[@"y"]));
+  for(NSString *name in @[@"x",@"y"]) {
+    SEL sel=NSSelectorFromString(name);
+    if(![value respondsToSelector:sel])return NO;
+    NSMethodSignature *signature=[value methodSignatureForSelector:sel];
+    if(signature.numberOfArguments!=2 || signature.methodReturnType[0]!='@')return NO;
+  }
+  return YES;
+}
+
+static double DistanceAxis(id<TiSynthXY> point, BOOL horizontal) {
+  if([point isKindOfClass:NSDictionary.class])
+    return DistanceNumber([(NSDictionary *)point objectForKey:horizontal?@"x":@"y"]);
+  return DistanceNumber(horizontal?[point x]:[point y]);
+}
+
+@interface TiSynthDistance : NSObject {
+@public
+  id source, listener;
+  NSMutableArray<NSNumber *> *ids;
+  double nearDistance, farDistance, sent;
+  BOOL quadratic, follows;
+}
+- (double)gain;
+@end
+
+@implementation TiSynthDistance
+- (double)gain {
+  if(!source)return 1;
+  double dx=DistanceAxis(source,YES)-DistanceAxis(listener,YES);
+  double dy=DistanceAxis(source,NO)-DistanceAxis(listener,NO);
+  if(isnan(dx)||isnan(dy))return NAN;
+  double d=hypot(dx,dy);
+  if(d<=nearDistance)return 1;
+  if(d>=farDistance)return 0;
+  double fraction=(farDistance-d)/(farDistance-nearDistance);
+  return quadratic?fraction*fraction:fraction;
+}
+@end
+
 @interface TiSynthengineModule () {
+  NSMutableArray<TiSynthDistance *> *distanceBindings;
+  unsigned distanceTicks;
   uint64_t soundGeneration;
   int64_t nextSoundNote;
   BOOL soundIdentityInitialized,soundHeldCall;
@@ -1810,6 +1867,7 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
  @synchronized(self) {
   id raw=[args isKindOfClass:[NSArray class]]&&[args count]==1?args[0]:args;
   if(![raw isKindOfClass:[NSDictionary class]]||![raw[@"options"] isKindOfClass:[NSDictionary class]])return @NO;
+  if(raw[@"generation"] && ![raw[@"generation"] isEqual:@(soundGeneration)])return @NO;
   NSDictionary *options=raw[@"options"];
   id identifier=options[@"voiceId"];
   if(![identifier isKindOfClass:[NSNumber class]]||[identifier doubleValue]<=nextSoundNote||[identifier doubleValue]>INT32_MAX||[claimedHeldIds containsObject:identifier])return @NO;
@@ -1852,8 +1910,81 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
   return [self publishRepeatingTone:revision identifier:identifier];
  }
 }
+- (void)forgetDistance:(NSNumber *)identifier
+{
+  for(NSUInteger i=distanceBindings.count;i>0;i--) {
+    TiSynthDistance *binding=distanceBindings[i-1];
+    [binding->ids removeObject:identifier];
+    if(!binding->ids.count)[distanceBindings removeObjectAtIndex:i-1];
+  }
+}
+
+- (BOOL)publishDistance:(TiSynthDistance *)binding gain:(double)gain
+{
+  if(!isfinite(gain))gain=0;
+  if(binding->sent!=gain) {
+    SynthCommand cmd;
+    memset(&cmd,0,sizeof(cmd));
+    cmd.type=SYNTH_CMD_HELD_UPDATE;
+    cmd.liveMask=SYNTH_DISTANCE_GAIN;
+    cmd.liveValues[LIVE_VOLUME]=gain;
+    for(NSNumber *identifier in binding->ids) {
+      cmd.voiceId=identifier.intValue;
+      cmd.voiceGeneration=[voiceGenerations[identifier] unsignedLongLongValue];
+      if([self enqueueCommand:cmd]) {
+        binding->sent=-1; // retry the whole group after queue pressure
+        return YES;
+      }
+    }
+    binding->sent=gain;
+  }
+  return binding->follows;
+}
+
+- (NSNumber *)_soundDistance:(id)args
+{
+  @synchronized(self) {
+    id raw=[args isKindOfClass:NSArray.class]&&[args count]==1?args[0]:args;
+    if(!audioEngine || ![raw isKindOfClass:NSDictionary.class] ||
+       DistanceNumber(raw[@"generation"])!=soundGeneration || ![raw[@"ids"] isKindOfClass:NSArray.class])return @NO;
+    NSArray *requested=raw[@"ids"];
+    if(!requested.count || requested.count>ABSOLUTE_MAX_VOICES)return @NO;
+    TiSynthDistance *binding=[TiSynthDistance new];
+    binding->ids=[NSMutableArray arrayWithCapacity:requested.count];
+    for(NSNumber *identifier in requested) {
+      double number=DistanceNumber(identifier);
+      if(!isfinite(number)||number<=nextSoundNote||number>INT32_MAX||number!=floor(number)||
+         [claimedHeldIds containsObject:identifier]||[binding->ids containsObject:identifier]||
+         !voiceGenerations[identifier]||[self voiceMaskForId:identifier.intValue]<0)return @NO;
+      [binding->ids addObject:identifier];
+    }
+    if(![raw[@"remove"] isEqual:@YES]) {
+      binding->nearDistance=DistanceNumber(raw[@"minDistance"]);
+      binding->farDistance=DistanceNumber(raw[@"maxDistance"]);
+      binding->quadratic=[raw[@"curve"] isEqual:@"quadratic"];
+      if(!(binding->nearDistance>=0 && binding->farDistance>binding->nearDistance) ||
+         (!binding->quadratic && ![raw[@"curve"] isEqual:@"linear"]) ||
+         !DistanceEndpoint(raw[@"source"]) || !DistanceEndpoint(raw[@"listener"]))return @NO;
+      binding->source=raw[@"source"];
+      binding->listener=raw[@"listener"];
+      binding->follows=![binding->source isKindOfClass:NSDictionary.class] ||
+                       ![binding->listener isKindOfClass:NSDictionary.class];
+    }
+    double gain=[binding gain];
+    if(!isfinite(gain))return @NO;
+    for(NSNumber *identifier in requested)[self forgetDistance:identifier];
+    binding->sent=-1;
+    if([self publishDistance:binding gain:gain]) {
+      if(!distanceBindings)distanceBindings=[NSMutableArray array];
+      [distanceBindings addObject:binding];
+    }
+    return @YES;
+  }
+}
+
 - (void)invalidateSoundControls
 {
+ [distanceBindings removeAllObjects];distanceTicks=0;
  soundGeneration++;[self fireEvent:@"_soundinvalidate" withObject:@{@"generation":@(soundGeneration)}];
 }
 - (NSNumber *)setVolume:(id)args
@@ -1884,7 +2015,10 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
   while(rd!=wr){SynthCommand *c=&commandQueue[rd];if(c->type==SYNTH_CMD_HELD_ON&&c->voiceId>0)[retained addObject:@(c->voiceId)];rd=(rd+1)%COMMAND_QUEUE_CAPACITY;}
   for(int i=0;i<engineMaxVoices;i++){int32_t identifier=(int32_t)__atomic_load_n(&identities[i].voiceId,__ATOMIC_SEQ_CST);if(identifier>0&&synth_identity_mask(&identities[i],identifier)>=0)[retained addObject:@(identifier)];}
   os_unfair_lock_unlock(&commandProducerLock);
-  for(NSNumber *identifier in [voiceGenerations allKeys])if(![retained containsObject:identifier]){[voiceGenerations removeObjectForKey:identifier];[voicePositions removeObjectForKey:identifier];[voiceSpatialModes removeObjectForKey:identifier];}
+  for(NSNumber *identifier in [voiceGenerations allKeys])if(![retained containsObject:identifier]){
+    [voiceGenerations removeObjectForKey:identifier];[voicePositions removeObjectForKey:identifier];[voiceSpatialModes removeObjectForKey:identifier];
+    if(distanceBindings.count)[self forgetDistance:identifier];
+  }
 }
 
 - (void)cancelSequencePoll
@@ -1916,6 +2050,13 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
  @synchronized(self) {if(!sequence)return;
   uint64_t generation=sequenceEventGeneration;
   [self pruneVoiceMetadata];
+  if(distanceBindings.count && ++distanceTicks>=3) {
+    distanceTicks=0;
+    for(NSUInteger i=distanceBindings.count;i>0;i--) {
+      TiSynthDistance *binding=distanceBindings[i-1];
+      if(![self publishDistance:binding gain:[binding gain]])[distanceBindings removeObjectAtIndex:i-1];
+    }
+  }
   SynthSequenceEnd end;while(sequence&&generation==sequenceEventGeneration&&synth_transport_pop_end(sequence,&end)) {
   [sequenceOptions removeObjectForKey:@(end.sequenceId)];
   [self fireEvent:@"sequenceend" withObject:@{@"sequenceId":@(end.sequenceId),@"reason":end.reason==SYNTH_SEQUENCE_COMPLETED?@"completed":@"stopped"}];
@@ -2116,6 +2257,7 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
     int32_t identifier=[self heldIdentifier:[raw[@"voiceId"] intValue]];if(!identifier)return @NO;
     SynthCommand cmd; memset(&cmd,0,sizeof(cmd));cmd.type=SYNTH_CMD_HELD_OFF;cmd.voiceId=identifier;cmd.voiceGeneration=[voiceGenerations[@(cmd.voiceId)] unsignedLongLongValue];
     BOOL full=[self enqueueCommand:cmd];if(full)__atomic_fetch_add(&statsRejected[2],1,__ATOMIC_RELAXED);
+    if(!full && distanceBindings.count)[self forgetDistance:@(identifier)];
     return full ? @NO : @YES;
   }
 }

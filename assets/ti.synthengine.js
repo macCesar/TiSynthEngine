@@ -45,11 +45,17 @@ function shape(preset) {
   if (own(preset, 'sound')) keys(preset.sound, SOUND_KEYS, 'sound');
   if (own(preset, 'playback')) keys(preset.playback, PLAY_KEYS, 'playback');
 }
-function overrides(changes) {
+const OVERRIDE_KEYS = SOUND_KEYS.concat(PLAY_KEYS);
+function overrides(changes, live = false) {
   changes = changes === undefined ? {} : copy(changes, 'changes');
-  keys(changes, SOUND_KEYS.concat(PLAY_KEYS), 'changes');
+  keys(changes, live ? LIVE_KEYS : OVERRIDE_KEYS, 'changes');
+  const names = Object.keys(changes);
+  if (live && !names.length) fail('changes', 'expected at least one property');
   const patch = { sound: {}, playback: {} };
-  Object.keys(changes).forEach(key => { patch[SOUND_KEYS.indexOf(key) >= 0 ? 'sound' : 'playback'][key] = changes[key]; });
+  names.forEach(key => {
+    if (live && changes[key] === null) fail('changes', 'held updates require concrete live values');
+    patch[SOUND_KEYS.indexOf(key) >= 0 ? 'sound' : 'playback'][key] = changes[key];
+  });
   return patch;
 }
 function effective(previous, patch) {
@@ -165,6 +171,15 @@ function registerPattern(engine, id, generation, finish) {
   }
   registry.entries.set(id, { generation, finish });
 }
+function livePatch(source, id, changes) {
+  const patch = overrides(changes, true);
+  // Routing, waveform and filter type are fixed at noteOn. Only the native
+  // voice needs the live values. Never rebuild its complete sound definition.
+  validateLiveSource(source, patch.sound);
+  return Object.assign(patch.sound, pitches(patch.playback, true), { voiceId: id });
+}
+// Keep private identities out of public, serializable sound definitions.
+const heldControls = new WeakMap();
 function control(engine, preset, kind, id, initialCompiled) {
   const generation = engine._soundRuntime().generation, listeners = new Set();
   let active = true, accepted = preset, lastCompiled = initialCompiled;
@@ -181,42 +196,47 @@ function control(engine, preset, kind, id, initialCompiled) {
   });
   const result = {
     update(changes) {
+      if (kind === 'held') {
+        if (!active) return false;
+        let options;
+        try {
+          options = livePatch(preset.sound || {}, id, changes);
+        } catch (error) {
+          if (!valid()) return false;
+          throw error;
+        }
+        // Validate the generation and enqueue together. Query the runtime
+        // only on failure, so a successful update crosses the bridge once.
+        const ok = engine._soundHeld({ operation: 'update', generation, options });
+        if (!ok && valid()) validate(engine, 'heldUpdate', options);
+        return !!ok;
+      }
       if (!valid()) return false;
       const patch = overrides(changes);
       if (!Object.keys(changes).length) fail('changes', 'expected at least one property');
       const resets = Object.keys(changes).some(key => changes[key] === null);
-      if (resets && kind === 'held') fail('changes', 'held updates require concrete live values');
-      if (kind === 'held') keys(changes, LIVE_KEYS, 'update');
       if (own(patch.playback, 'type') && patch.playback.type !== kind) fail('type', 'cannot change an active interpretation');
       const next = effective(accepted, patch);
-      let ok;
-      if (kind === 'held') {
-        validateLiveSource(accepted.sound || {}, patch.sound);
-        const options = Object.assign({}, patch.sound, pitches(patch.playback, true), { voiceId: id });
-        validate(engine, 'heldUpdate', options);
-        ok = engine._soundHeld({ operation: 'update', options });
-      } else {
-        const compiled = compile(engine, next, false, lastCompiled, true);
-        if (compiled.kind !== kind) fail('type', 'cannot change an active interpretation');
-        if (kind === 'pattern' && next.playback.timeUnit !== accepted.playback.timeUnit) fail('timeUnit', 'fixed during playback');
-        const publication = Object.assign({}, compiled.options);
-        publication[kind === 'repeat' ? 'toneId' : 'sequenceId'] = id;
-        // Legacy updates merge omitted native leaves. A reset must publish
-        // the complete revision without inheriting those removed settings.
-        ok = resets ? engine._updateSoundOptions({ kind, options: publication })
-          : engine[kind === 'repeat' ? 'updateTone' : 'updateSequence'](publication);
-        // Legacy entry points validate before admitting a command. Diagnose a
-        // rejected request without adding another bridge call on success.
-        if (!ok) validate(engine, kind, compiled.options);
-        if (ok) lastCompiled = compiled;
-      }
-      if (ok) accepted = next;
+      const compiled = compile(engine, next, false, lastCompiled, true);
+      if (compiled.kind !== kind) fail('type', 'cannot change an active interpretation');
+      if (kind === 'pattern' && next.playback.timeUnit !== accepted.playback.timeUnit) fail('timeUnit', 'fixed during playback');
+      const publication = Object.assign({}, compiled.options);
+      publication[kind === 'repeat' ? 'toneId' : 'sequenceId'] = id;
+      // Legacy updates merge omitted native leaves. A reset must publish
+      // the complete revision without inheriting those removed settings.
+      const ok = resets ? engine._updateSoundOptions({ kind, options: publication })
+        : engine[kind === 'repeat' ? 'updateTone' : 'updateSequence'](publication);
+      if (ok) {
+        accepted = next;
+        lastCompiled = compiled;
+      } else validate(engine, kind, compiled.options);
       return !!ok;
     }
   };
+  if (kind === 'held') heldControls.set(result, { engine, id, generation, active: () => active });
   if (kind === 'held') result.noteOff = () => {
     if (!valid()) return false;
-    const ok = engine._soundHeld({ operation: 'off', options: { voiceId: id } });
+    const ok = engine._soundHeld({ operation: 'off', generation, options: { voiceId: id } });
     if (ok) active = false;
     return !!ok;
   };
@@ -242,6 +262,41 @@ function control(engine, preset, kind, id, initialCompiled) {
   }
   return Object.freeze(result);
 }
+function distanceRequest(engine, controls) {
+  const list = Array.isArray(controls) ? controls : [controls];
+  if (!list.length) fail('controls', 'expected at least one held note');
+  const ids = [];
+  let generation;
+  for (const control of list) {
+    const entry = heldControls.get(control);
+    if (!entry || entry.engine !== engine) fail('controls', 'expected held notes from this engine');
+    if (!entry.active() || (ids.length && entry.generation !== generation)) return null;
+    if (ids.includes(entry.id)) fail('controls', 'duplicate held note');
+    ids.push(entry.id);
+    generation = entry.generation;
+  }
+  return { ids, generation };
+}
+exports.bindDistance = function bindDistance(controls, options) {
+  const request = distanceRequest(this, controls);
+  if (!request) return false;
+  keys(options, ['source', 'listener', 'minDistance', 'maxDistance', 'curve'], 'distance');
+  const { source, listener, minDistance = 0, maxDistance, curve = 'quadratic' } = options;
+  for (const key of ['source', 'listener']) {
+    const point = options[key];
+    dictionary(point, key);
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) fail(key, 'expected finite x and y');
+  }
+  if (!Number.isFinite(minDistance) || minDistance < 0) fail('minDistance', 'expected a non-negative distance');
+  if (!Number.isFinite(maxDistance) || maxDistance <= minDistance) fail('maxDistance', 'must exceed minDistance');
+  if (curve !== 'linear' && curve !== 'quadratic') fail('curve', 'expected linear or quadratic');
+  // Preserve native object identity. Plain JS points cross as snapshots.
+  return !!this._soundDistance({ ...request, source, listener, minDistance, maxDistance, curve });
+};
+exports.unbindDistance = function unbindDistance(controls) {
+  const request = distanceRequest(this, controls);
+  return !!request && !!this._soundDistance({ ...request, remove: true });
+};
 exports.createSound = function createSound(definition) {
   const engine = this;
   let preset = copy(definition, 'preset'), compiledPreset = compile(engine, preset, false);
@@ -277,7 +332,9 @@ exports.createSound = function createSound(definition) {
 };
 exports.getContract = function getContract() {
   const contract = copy(this.getDefaults(), 'contract');
-  contract.capabilities = Object.assign({}, contract.capabilities, { soundObjects: true });
+  contract.capabilities = Object.assign({}, contract.capabilities, {
+    soundObjects: true, distanceAttenuation: typeof this._soundDistance === 'function'
+  });
   contract.interpretations = ['tone', 'chord', 'repeat', 'pattern', 'held'];
   contract.units = { envelope: 'ms', duration: 'msIncludingRelease', repetitionInterval: 'ms', pattern: ['beats', 'ms'] };
   contract.soundProperties = SOUND_KEYS.slice(); contract.playbackProperties = PLAY_KEYS.slice();
