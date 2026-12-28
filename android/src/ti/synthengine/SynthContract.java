@@ -79,6 +79,9 @@ final class SynthContract {
     static final double MAX_DETUNE_CENTS = 1200.0;
 
     static final class Validation {
+        // Only failures carry request-specific data. A successful check is immutable.
+        private static final Validation SUCCESS = new Validation(true, null, null, null);
+
         final boolean accepted;
         final String key;
         final String reason;
@@ -92,7 +95,7 @@ final class SynthContract {
         }
 
         static Validation accepted() {
-            return new Validation(true, null, null, null);
+            return SUCCESS;
         }
 
         static Validation rejected(String key, String reason, Object value) {
@@ -223,9 +226,13 @@ final class SynthContract {
         return result.accepted ? validateVoiceId(options) : result;
     }
 
+    private static final String[] UPDATE_VOICE_KEYS = {
+        "voiceId", "frequency", "note", "volume", "filterHz", "filterQ", "lfoFreq", "lfoDepth", "pulseWidth",
+        "fmRatio", "fmDepth", "modulations", "pan", "spatialX", "spatialY", "noiseRate", "lowPassHz", "effectSend"
+    };
+
     static Validation validateUpdateVoice(Map<String, Object> options, double maxFrequencyHz) {
-        Validation result = rejectUnknownOptions(options, "voiceId", "frequency", "note", "volume", "filterHz", "filterQ",
-                "lfoFreq", "lfoDepth", "pulseWidth", "fmRatio", "fmDepth", "modulations", "pan", "spatialX", "spatialY", "noiseRate", "lowPassHz", "effectSend");
+        Validation result = rejectUnknownOptions(options, UPDATE_VOICE_KEYS);
         if (!result.accepted) return result;
         result = validateVoiceId(options); if (!result.accepted) return result;
         if (options.size() == 1) return Validation.rejected("changes", "missing_required", null);
@@ -454,13 +461,15 @@ final class SynthContract {
         return 440.0 * Math.pow(2.0, (midi - 69.0) / 12.0);
     }
 
+    private static final String[] PAN_KEYS = {"pan", "panEnd", "pans", "panSpread"};
+
     private static Validation validateSpatial(Map<String, Object> options) {
         Validation result = optionalDouble(options, "spatialX", -1.0, 1.0);
         if (!result.accepted) return result;
         result = optionalDouble(options, "spatialY", -1.0, 1.0);
         if (!result.accepted) return result;
         if (contains(options, "spatialX") || contains(options, "spatialY")) {
-            for (String key : new String[]{"pan", "panEnd", "pans", "panSpread"}) {
+            for (String key : PAN_KEYS) {
                 if (contains(options, key)) return Validation.rejected(key, "conflicting_spatial_fields", options.get(key));
             }
         }

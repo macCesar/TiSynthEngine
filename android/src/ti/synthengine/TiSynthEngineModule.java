@@ -14,6 +14,12 @@ public class TiSynthEngineModule extends KrollModule {
 
     private static final String TAG = "TiSynthEngine";
 
+    // Positions in the native voice command mask and its first 12 values.
+    private static final String[] VOICE_UPDATE_FIELDS = {
+        "frequency", "volume", "filterHz", "filterQ", "lfoFreq", "lfoDepth",
+        "pulseWidth", "fmRatio", "fmDepth", "noiseRate", "lowPassHz", "pan"
+    };
+
     private static final int MAX_VOICES_LIMIT = SynthContract.MAX_MAX_VOICES;
 
     private static final double DEFAULT_FREQUENCY_HZ = SynthContract.DEFAULT_FREQUENCY_HZ;
@@ -99,7 +105,7 @@ public class TiSynthEngineModule extends KrollModule {
     }
     @SuppressWarnings("unchecked")
     private KrollDict optionDictionary(Object raw,String scalar) {
-        if(raw instanceof java.util.Map)return new KrollDict(new java.util.HashMap<>((java.util.Map<String,Object>)raw));
+        if(raw instanceof java.util.Map)return new KrollDict((java.util.Map<String,Object>)raw);
         if(scalar!=null&&raw instanceof Number){KrollDict result=new KrollDict();result.put(scalar,raw);return result;}
         return null;
     }
@@ -556,9 +562,12 @@ public class TiSynthEngineModule extends KrollModule {
     public synchronized boolean updateNote(KrollDict options) {
         if(synthThread==null)return reject(1);
         if(!acceptValidation("updateVoice",SynthContract.validateUpdateVoice(options,maxFrequencyHz())))return false;
-        String[] keys={"frequency","volume","filterHz","filterQ","lfoFreq","lfoDepth","pulseWidth","fmRatio","fmDepth","noiseRate","lowPassHz","pan"};
-        double[] values=new double[keys.length]; int mask=0;
-        for(int i=0;i<keys.length;i++)if(containsKey(options,keys[i])) {mask|=1<<i; values[i]=((Number)options.get(keys[i])).doubleValue();}
+        // One packet per command: 12 parameters, 12 modulation values and 4 extra controls.
+        double[] values=new double[28]; int mask=0;
+        for(int i=0;i<VOICE_UPDATE_FIELDS.length;i++) {
+            String key=VOICE_UPDATE_FIELDS[i];
+            if(containsKey(options,key)) {mask|=1<<i; values[i]=((Number)options.get(key)).doubleValue();}
+        }
         if(containsKey(options,"note")){mask|=1;values[0]=parseNoteToFrequency((String)options.get("note"));}
         int id=heldIdentifier(((Number)options.get("voiceId")).intValue());if(id==0)return reject(2);
         int allowed=synthThread.voiceMask(id);
@@ -570,10 +579,9 @@ public class TiSynthEngineModule extends KrollModule {
                 int target=(int)mods[i*6+2],bit=target==0?2:target==1?6:8;
                 if((allowed&(1<<bit))==0)return reject(0);
             }
-            values=java.util.Arrays.copyOf(values,24);System.arraycopy(mods,0,values,12,12);
+            System.arraycopy(mods,0,values,12,12);
         } catch(IllegalArgumentException e){return reject(0);}
         // Extra controls are carried in a fixed tail after the modulation packet.
-        values=java.util.Arrays.copyOf(values,28);
         values[24]=(containsKey(options,"modulations")?2:0)+(containsKey(options,"spatialX")||containsKey(options,"spatialY")?1:0);
         values[25]=containsKey(options,"spatialX")?((Number)options.get("spatialX")).doubleValue():Double.NaN;
         values[26]=containsKey(options,"spatialY")?((Number)options.get("spatialY")).doubleValue():Double.NaN;
