@@ -706,7 +706,7 @@ private:
       else if(command.type == SYNTH_CMD_HELD_OFF || command.type == SYNTH_CMD_HELD_UPDATE) {
         for(Voice &v: voices_) if(v.active && v.held.voiceId==command.voiceId && command.generation!=0 && v.generation==command.generation) {
           if(command.type == SYNTH_CMD_HELD_OFF) synth_held_release(&v.held,v.envelope);
-          else if(!(command.liveMask & ~synth_live_allowed(v.waveType,v.filter.type)))
+          else if(command.liveMask==SYNTH_DISTANCE_GAIN || !(command.liveMask & ~synth_live_allowed(v.waveType,v.filter.type)))
             {synth_live_update(&v.live,command.liveMask,command.liveValues,toSamples(10));if(command.liveMask)v.liveRamping=true;
              if(command.hasSpatialUpdate&&v.spatial){synth_spatial_set_target(&v.spatialState,&command.spatialPrepared,toSamples(10));v.spatialX=command.spatialX;v.spatialY=command.spatialY;
                identityX_[&v-voices_.data()].store(v.spatialX,std::memory_order_relaxed);identityY_[&v-voices_.data()].store(v.spatialY,std::memory_order_relaxed);}

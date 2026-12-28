@@ -1255,7 +1255,7 @@ static uint32_t ToneIdentifier(NSDictionary *options) {
     SynthVoice *v=&voices[i];
     if(!v->isActive || v->held.voiceId!=cmd->voiceId || v->voiceGeneration!=cmd->voiceGeneration)continue;
     if(cmd->type==SYNTH_CMD_HELD_OFF)synth_held_release(&v->held,v->currentEnvelope);
-    else if(!(cmd->liveMask & ~synth_live_allowed(v->waveType,v->svf.type))) {
+    else if(cmd->liveMask==SYNTH_DISTANCE_GAIN || !(cmd->liveMask & ~synth_live_allowed(v->waveType,v->svf.type))) {
       if(cmd->hasSendUpdate){v->effectSend=cmd->effectSend;synth_send_update(&v->send,v->bus,v->effectSend,effects.config.applyToMask,MAX(1,MsToSamples(10,engineSampleRate)));}
       if(cmd->hasSpatialUpdate&&v->spatial)synth_spatial_set_target(&v->spatialState,&cmd->preparedSpatial,MAX(1,MsToSamples(10,engineSampleRate)));
       synth_live_update(&v->live,cmd->liveMask,cmd->liveValues,MAX(1,MsToSamples(10,engineSampleRate)));

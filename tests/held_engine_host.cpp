@@ -7,6 +7,29 @@ static Command held(Rig &r,int id) { auto c=note(r,440,100,20,80,.3,0); c.type=S
 static Voice *byId(Rig &r,int id) { for(auto &v:r.e().voices_)if(v.active&&v.held.voiceId==id)return &v; return nullptr; }
 static void off(Rig &r,int id) { Command c; c.type=SYNTH_CMD_HELD_OFF; c.voiceId=id; assert(!r.e().enqueue(c)); r.e().processCommands(); }
 int main() {
+  // The actual callback attenuates the selected voice independently of
+  // changes to its base volume. Other notes retain their own levels.
+  {
+    Rig r(2);
+    assert(!r.e().enqueue(held(r,1)));assert(!r.e().enqueue(held(r,2)));
+    r.render(1024);
+    auto gain=[&](int id,uint32_t mask,double volume) {
+      Command c;c.type=SYNTH_CMD_HELD_UPDATE;c.voiceId=id;
+      c.liveMask=mask;c.liveValues[LIVE_VOLUME]=volume;
+      assert(!r.e().enqueue(c));r.render(512);
+    };
+    double original=byId(r,1)->volume, other=byId(r,2)->volume;
+    assert(original>0 && other>0);
+    gain(1,SYNTH_DISTANCE_GAIN,.25);
+    assert(byId(r,1)->volume==original*.25 && byId(r,2)->volume==other);
+    gain(1,1u<<LIVE_VOLUME,.12);
+    double attenuated=byId(r,1)->volume;
+    assert(attenuated>0 && attenuated<original*.25);
+    gain(1,SYNTH_DISTANCE_GAIN,0);
+    assert(byId(r,1)->volume==0 && byId(r,2)->volume==other);
+    gain(1,SYNTH_DISTANCE_GAIN,1);
+    assert(byId(r,1)->volume==attenuated*4);
+  }
   // Final protection bounds dense sums and resets once releases drain.
   for(double level:{.35,1.})for(int count:{4,16,32}) {
     Rig dense(32,1);

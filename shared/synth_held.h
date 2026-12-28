@@ -12,6 +12,8 @@ enum { LIVE_FREQUENCY, LIVE_VOLUME, LIVE_FILTER_HZ, LIVE_FILTER_Q,
 #define SYNTH_CMD_HELD_ON 4
 #define SYNTH_CMD_HELD_OFF 5
 #define SYNTH_CMD_HELD_UPDATE 6
+/* Internal, standalone command. It never becomes a public live parameter. */
+#define SYNTH_DISTANCE_GAIN (1u << SYNTH_LIVE_COUNT)
 
 typedef struct {
   int32_t voiceId;
@@ -46,17 +48,24 @@ typedef struct {
   double value[SYNTH_LIVE_COUNT], target[SYNTH_LIVE_COUNT], step[SYNTH_LIVE_COUNT];
   int remaining[SYNTH_LIVE_COUNT];
   uint32_t activeMask;
+  double nominalVolume, distanceGain;
 } SynthLive;
 static inline void synth_live_init(SynthLive *s, const double *values) {
   memset(s,0,sizeof(*s));
   memcpy(s->value,values,sizeof(s->value)); memcpy(s->target,values,sizeof(s->target));
+  s->nominalVolume=values[LIVE_VOLUME]; s->distanceGain=1;
 }
 static inline void synth_live_update(SynthLive *s, uint32_t mask, const double *values, int frames) {
   if (frames < 1) frames=1;
+  if (mask==SYNTH_DISTANCE_GAIN) {
+    s->distanceGain=values[LIVE_VOLUME];
+    mask=1u<<LIVE_VOLUME;
+  } else if (mask & (1u<<LIVE_VOLUME)) s->nominalVolume=values[LIVE_VOLUME];
   for(int i=0;i<SYNTH_LIVE_COUNT;i++) if (mask & (1u<<i)) {
-    if(s->target[i]==values[i])continue;
-    s->target[i]=values[i]; s->remaining[i]=frames;s->activeMask|=1u<<i;
-    s->step[i]=(values[i]-s->value[i])/frames;
+    const double target=i==LIVE_VOLUME ? s->nominalVolume*s->distanceGain : values[i];
+    if(s->target[i]==target)continue;
+    s->target[i]=target; s->remaining[i]=frames;s->activeMask|=1u<<i;
+    s->step[i]=(target-s->value[i])/frames;
   }
 }
 static inline void synth_live_tick(SynthLive *s) {
