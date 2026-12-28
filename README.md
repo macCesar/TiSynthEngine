@@ -72,6 +72,8 @@ On iOS, `ambient` respects silent mode and mixes with other apps; the default `p
 | Sound | `set({ sound?, playback? })` | Validate and apply an atomic stored revision |
 | Sound | `getPreset()` | Return an independent copy of the definition |
 | Note control | `update(changes)`, `noteOff()` | Change or release that held note |
+| Module | `bindSpatial(noteOrNotes, options)` | Follow distance and listener-relative stereo or binaural direction |
+| Module | `unbindSpatial(noteOrNotes)` | Keep the last direction and restore base volume |
 | Module | `bindDistance(noteOrNotes, options)` | Follow a source and listener for one held sound or several layers |
 | Module | `unbindDistance(noteOrNotes)` | Stop following and restore the latest base volumes |
 | Repetition control | `update(changes)`, `stop()` | Change future attacks or cancel repetition |
@@ -107,6 +109,8 @@ The development build adds optional native distance attenuation on Android and i
 Give `bindDistance` a held note or an array of held notes, a source, a listener and a range in your scene's units. Native objects such as `ti.game` sprites keep moving independently of JavaScript. Plain `{ x, y }` objects provide fixed coordinates. The module also works without a game engine.
 
 For a source halfway to `maxDistance` with the default settings, the engine plays each layer at 25% of its current base amplitude. Changing a note's volume still works. Use `unbindDistance` to return to the latest base amplitude, or release each note normally. Stereo pan and binaural direction remain under your control.
+
+For automatic direction as well, check `synth.getContract().capabilities.spatialTracking` and use [`bindSpatial`](documentation/api.md#native-spatial-tracking). The native controller reads the listener sprite’s rotation and both positions. Stereo notes follow left and right. Binaural notes map the game plane onto the front headphone field.
 
 See [the API and gain formula](documentation/api.md#native-distance-attenuation), [a working example](documentation/examples.md#follow-a-moving-source) and [the integration guide](documentation/guide.md#follow-a-source-in-world-coordinates).
 
@@ -223,7 +227,9 @@ Diagnostics are optional. `getStats()` returns counters and available measuremen
 
 ## Build and test
 
-Build each platform from its directory with the Titanium CLI. Host and native contract checks are documented in the platform READMEs and `.github/workflows/tests.yml`. Run checks appropriate to the changed behavior. Build and reinstall consumer apps after replacing native binaries.
+On macOS, run `python3 tools/build_modules.py` from the repository root to build both ZIPs and package the documentation, types and examples. The script passes the SDK named in `ios/titanium.xcconfig` to both CLI builds. The configured SDK is a local build. Set `TITANIUM_SDK_VERSION` to an installed SDK before running the script on another machine.
+
+Host and native contract checks are documented in the platform READMEs and `.github/workflows/tests.yml`. Run checks appropriate to the changed behavior. Build and reinstall consumer apps after replacing native binaries.
 
 ## License
 

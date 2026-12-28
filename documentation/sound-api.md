@@ -96,6 +96,8 @@ The optional `bindDistance` and `unbindDistance` module methods accept a Note or
 
 Check `getContract().capabilities.distanceAttenuation` when supporting released 2.0.0 packages. See [the distance contract](api.md#native-distance-attenuation) and [fixed and moving points](examples.md#follow-a-moving-source).
 
+For automatic stereo pan or binaural direction, check `getContract().capabilities.spatialTracking` and use [`bindSpatial`](api.md#native-spatial-tracking). It replaces the distance binding for the selected notes and includes the same attenuation.
+
 ## Repetition
 
 ```javascript

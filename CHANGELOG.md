@@ -2,9 +2,34 @@
 
 ## Unreleased
 
-- Add optional `bindDistance` and `unbindDistance` for held notes and layered sounds on Android and iOS. Both fixed points and moving native XY objects work with stereo and binaural voices.
-- Route successful held-note updates through one validated native request. Existing sound definitions and direct playback calls retain their signatures.
-- Add capability detection, TypeScript declarations, integration examples and tests for voice ownership, gain ramps and cleanup.
+### Added
+
+- Add `bindDistance` and `unbindDistance` for held notes
+  and layered sounds on Android and iOS.
+- Add `bindSpatial` and `unbindSpatial` for automatic
+  stereo panning and front-plane binaural positioning.
+- Follow native source and listener coordinates, including
+  listener rotation, without JavaScript polling.
+- Support linear and quadratic distance attenuation,
+  configurable distance ranges and heading offsets.
+- Expose `distanceAttenuation` and `spatialTracking`
+  capabilities through the native module contract.
+- Add TypeScript declarations, integration examples
+  and regression tests for spatial tracking.
+
+### Changed
+
+- Apply distance attenuation independently of each
+  voice's base volume.
+- Route successful held-note updates through one
+  validated native request.
+- Reduce temporary allocations during held-note
+  updates on Android.
+- Build both platform packages with the Titanium SDK
+  configured in the iOS project.
+
+Existing sound definitions and direct playback calls
+retain their signatures.
 
 ## [2.0.0] - 2026-11-03
 

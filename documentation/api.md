@@ -655,6 +655,31 @@ For Euclidean distance `d`, the linear factor is `clamp((maxDistance - d) / (max
 
 Distance does not set `pan`, `spatialX`, `spatialY`, pitch, listener orientation, occlusion or Doppler. It works with stereo and binaural notes. Finite attacks, repeating controls, patterns, numeric voice IDs and preset definitions cannot be bound. Use the position at attack time for one-shot effects.
 
+### Native spatial tracking
+
+Check `synth.getContract().capabilities.spatialTracking` before calling `bindSpatial(noteOrNotes, options)`. It uses the same held notes, distance options, gain curve, return values and lifetime as `bindDistance`. One native poll samples both endpoints and the listener heading about every 30 ms. There is no JavaScript update loop.
+
+```javascript
+// engineNote is a live held Note. Both sprites use world coordinates.
+if (synth.getContract().capabilities.spatialTracking) {
+  const accepted = synth.bindSpatial(engineNote, {
+    source: rivalSprite, listener: playerSprite,
+    minDistance: 20, maxDistance: 800, headingOffset: 0
+  })
+  if (!accepted) Ti.API.warn('Could not bind the rival engine')
+}
+```
+
+World X increases right and Y increases down. The listener's optional `rotation` is in clockwise degrees from up. Android reads numeric `getRotation()` and iOS reads `rotation` returning an NSNumber. Missing rotation means zero. Plain listener objects capture rotation once. The optional finite `headingOffset` adds degrees to the heading. Use 90 for artwork facing right at zero rotation.
+
+The controller normalizes the source displacement and projects it onto the listener's right and forward axes. Coincident points produce two zeros. A source directly right moves to the center when the listener turns 90 degrees clockwise, with unchanged gain.
+
+- Stereo notes receive the right component as `pan`.
+- Start a note with `spatialX: 0, spatialY: 0` to use binaural processing. The right and forward components drive `spatialX` and `spatialY`. Forward maps to above and backward to below in the existing front plane. This does not simulate rear localization or Doppler.
+- Groups can mix both modes. Keep manual direction edits for after unbinding. Volume and pitch remain independently editable while tracking.
+
+Each note has one binding. Calling either bind method replaces it. `unbindSpatial(noteOrNotes)` and `unbindDistance(noteOrNotes)` both stop tracking, leave the last direction in place and restore the latest base volume. Switching to distance alone also leaves direction in place.
+
 ### Remove a binding
 
 `synth.unbindDistance(noteOrNotes)` restores the latest base volume without restarting the envelope. It is safe to call again for a live note. A successful `noteOff()` stops tracking that note and releases it from its current level. Voice retirement, `stopAll()` and `shutdown()` also end tracking. Removing a sprite from a scene does not release its audio. Release its notes or unbind them before discarding the object.
