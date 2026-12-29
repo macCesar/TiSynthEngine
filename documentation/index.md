@@ -1,6 +1,6 @@
 # TiSynthEngine documentation
 
-TiSynthEngine is a native tone synthesizer for Titanium on Android and iOS. It plays generated tones, held voices, chords, noise, timed patterns and sample-clock sequences, with optional native stereo effects and LFO modulation through the same native engine on both platforms. The 2.0.0 interface uses reusable Sound objects: both `getContract().version` and `getDefaults().version` identify the installed module.
+TiSynthEngine is a native tone synthesizer for Titanium on Android and iOS. It plays generated tones, held voices, chords, noise, timed patterns and sample-clock sequences, with optional native stereo effects and LFO modulation through the same native engine on both platforms. The 2.1.0 interface uses reusable Sound objects: both `getContract().version` and `getDefaults().version` identify the installed module.
 
 Start with the [README](../README.md) if you have not installed the module yet. It explains reusable sound definitions, playback controls, lifecycle and common options.
 
@@ -8,7 +8,7 @@ Start with the [README](../README.md) if you have not installed the module yet. 
 
 - [Distance attenuation](guide.md#follow-a-source-in-world-coordinates) covers fixed points, moving native objects and layered sounds. See [the API](api.md#native-distance-attenuation) and [an example](examples.md#follow-a-moving-source).
 
-- [Sound objects: TiSynth 2.0.0](sound-api.md): definitions, flat overrides, held/repetition/pattern controls, strict validation and units.
+- [Sound objects: TiSynth 2.1.0](sound-api.md): definitions, flat overrides, held/repetition/pattern controls, strict validation and units.
 
 - [Instruments, sound effects and complete sequences](instruments-and-effects.md): choose the playback contract, preserve full recipes, compose demos and budget overlapping voices.
 

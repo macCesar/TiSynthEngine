@@ -344,7 +344,7 @@ Ti.App.addEventListener('pause', function () { if (!finished) fail(new Error('Ap
 win.addEventListener('open', function () {
   later(function () {
     report.version = synth.getContract().version;
-    if (report.version !== '2.0.0' || synth.getDefaults().version !== report.version) throw new Error('Candidate module version mismatch');
+    if (report.version !== '2.1.0' || synth.getDefaults().version !== report.version) throw new Error('Candidate module version mismatch');
     sample('after-require-before-definitions'); saveReport(); progress();
     pollTimer = setInterval(guard(function () { sample('poll'); progress(); }), 1000);
     watchdogTimer = setTimeout(guard(function () { throw new Error('178-second watchdog expired'); }), 178000);

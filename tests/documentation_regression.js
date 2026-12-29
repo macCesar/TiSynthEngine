@@ -117,7 +117,7 @@ function checkUnwrappedProse(relativePath, source) {
 for (const relativePath of publicFiles) {
   const source = read(relativePath)
   for (const version of source.match(/(?<![\d.])\d+\.\d+\.\d+/g) || []) {
-    assert(['1.0.0', '1.0.1', '1.0.2', '1.1.0', '1.1.1', '2.0.0', '1.11.0'].includes(version) || /^13\.\d+\.\d+$/.test(version)
+    assert(['1.0.0', '1.0.1', '1.0.2', '1.1.0', '1.1.1', '2.0.0', '2.1.0', '1.11.0'].includes(version) || /^13\.\d+\.\d+$/.test(version)
       || (relativePath === 'documentation/stats-performance.md' && ['21.0.0', '2100.3.34'].includes(version)),
       `${relativePath} mentions version ${version}; unexpected module/toolchain version`)
   }
@@ -289,7 +289,7 @@ for (const match of (modern + '\n' + currentExamples.join('\n')).matchAll(/```ja
   let serial = 0
   const requests = []
   const native = {
-    getDefaults: () => ({ version: '2.0.0', capabilities: {}, defaults: {}, limits: {},
+    getDefaults: () => ({ version: '2.1.0', capabilities: {}, defaults: {}, limits: {},
       waveTypes: { SINE: 0, SQUARE: 1, SAWTOOTH: 2, TRIANGLE: 3, NOISE: 4, WAVETABLE: 5 } }),
     start: () => true, shutdown() {}, setVolume: () => true, setTempo: () => true,
     _soundRuntime: () => ({ generation: 1, running: true }), _allocateSoundNote: () => ++serial,

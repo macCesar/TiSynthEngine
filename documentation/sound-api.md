@@ -1,15 +1,15 @@
-# Sound objects: TiSynth 2.0.0
+# Sound objects: TiSynth 2.1.0
 
-TiSynth 2.0.0 provides reusable sound definitions and independent playback controls on Android and iOS. `createSound()` allocates no voice. Its definition survives `shutdown()` and can play again after `start()`. Rendering, gain, admission limits and scheduling use the existing native tone, chord, held, repetition and sequence paths.
+TiSynth 2.1.0 provides reusable sound definitions and independent playback controls on Android and iOS. `createSound()` allocates no voice. Its definition survives `shutdown()` and can play again after `start()`. Rendering, gain, admission limits and scheduling use the existing native tone, chord, held, repetition and sequence paths.
 
-TiSynth uses one version: the installed module version. Both `getContract().version` and `getDefaults().version` report `2.0.0`. `getContract()` also describes `capabilities.soundObjects: true`, supported interpretations, property names and units.
+TiSynth uses one version: the installed module version. Both `getContract().version` and `getDefaults().version` report `2.1.0`. `getContract()` also describes `capabilities.soundObjects: true`, supported interpretations, property names and units.
 
 ## First sound
 
 ```javascript
 const synth = require('ti.synthengine')
 const contract = synth.getContract()
-if (contract.version !== '2.0.0') throw new Error('Sound objects require TiSynth 2.0.0')
+if (contract.version !== '2.1.0') throw new Error('Sound objects require TiSynth 2.1.0')
 if (!synth.start({ maxVoices: 16, maxSequences: 4, mixingProfile: 'conservative', audioSession: 'ambient' })) {
   throw new Error('Audio startup rejected')
 }

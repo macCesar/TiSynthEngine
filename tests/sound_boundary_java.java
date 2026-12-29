@@ -41,7 +41,7 @@ class SoundBoundaryRegression {
   check(m._validateSoundOptions(d("kind","held","options",d("voiceId",1,"note","C4")))==null);
   check(m._validateSoundOptions(d("kind","pattern","options",d("steps",new Object[]{d("notes",new Object[]{60})})))==null);
   check(((Number)m.getStats().get("rejectedRequestCount")).doubleValue()==0);
-  check(m.getDefaults().get("version").equals("2.0.0"));
+  check(m.getDefaults().get("version").equals("2.1.0"));
   check(!m.setVolume(.5));check(!m.setVolume(d("volume",.5)));check(!m.setTempo(120));check(!m.setTempo(d("bpm",120)));
   double generation=((Number)m._soundRuntime().get("generation")).doubleValue();
   m.shutdown();check(((Number)m._soundRuntime().get("generation")).doubleValue()>generation);

@@ -51,16 +51,16 @@ Check the native binary at startup:
 
 ```javascript
 var actual = synth.getDefaults().version
-if (actual !== '2.0.0') {
-  throw new Error('Expected TiSynthEngine 2.0.0, found ' + actual)
+if (actual !== '2.1.0') {
+  throw new Error('Expected TiSynthEngine 2.1.0, found ' + actual)
 }
 ```
 
-`version` is the installed module version in both `getDefaults()` and `getContract()`. TiSynth has no independent API version. Pin both entries in `tiapp.xml` to the intended module version and rebuild the app so Titanium includes the new archive. For 2.0.0, the directories are:
+`version` is the installed module version in both `getDefaults()` and `getContract()`. TiSynth has no independent API version. Pin both entries in `tiapp.xml` to the intended module version and rebuild the app so Titanium includes the new archive. For 2.1.0, the directories are:
 
 ```text
-modules/android/ti.synthengine/2.0.0/
-modules/iphone/ti.synthengine/2.0.0/
+modules/android/ti.synthengine/2.1.0/
+modules/iphone/ti.synthengine/2.1.0/
 ```
 
 Check the required methods and capability/schema pair before using variation. For binaural, inspect `getDefaults().limits.spatialX` and `.spatialY`. Copying a package does not update an installed app: rebuild and reinstall it.
@@ -81,7 +81,7 @@ The [integration guide](guide.md#integrate-binaural-in-a-2d-app) contains the Ja
 
 ## Statistics are missing or show `null`
 
-The 2.0.0 module includes statistics methods. Check `typeof synth.getStats`, `typeof synth.enableStats`, `typeof synth.disableStats` and `typeof synth.resetStats`; install the current packages, rebuild and reinstall the app if needed.
+The 2.1.0 module includes statistics methods. Check `typeof synth.getStats`, `typeof synth.enableStats`, `typeof synth.disableStats` and `typeof synth.resetStats`; install the current packages, rebuild and reinstall the app if needed.
 
 Basic voice/queue/rejection counters do not require diagnostics. Timing, output peak/RMS and limiter reduction require `enableStats()` and a measured callback/window. `null` means unmeasured or unavailable; keep it distinct from zero. The current iOS backend always reports `null` for underruns, output buffer size and estimated hardware latency. Android backend metrics are best-effort and independent of the diagnostic switch.
 
@@ -164,7 +164,7 @@ If later sounds remain silent, capture the Android or Xcode log around the route
 - Confirm the deployment target is iOS 15 or newer.
 - Check whether another module changes `AVAudioSession` after startup.
 - Test interruptions, phone calls, Bluetooth and route changes on hardware.
-- Use the matching device or simulator slice from the 2.0.0 archive.
+- Use the matching device or simulator slice from the 2.1.0 archive.
 
 ## What to include in a bug report
 

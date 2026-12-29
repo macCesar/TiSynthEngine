@@ -12,7 +12,7 @@ function check(name, condition) { if (!condition) throw new Error(name); result.
 function finish(error) { result.complete = true; result.success = !error; if (error) { result.error = String(error.stack || error); result.errorMessage = String(error.message || error); result.errorName = error.name; } try { synth.shutdown(); } catch (_) {} label.text = JSON.stringify(result, null, 2); save(); Ti.API.info('SOUND_API_RESULT ' + JSON.stringify(result)); }
 function guarded(fn) { return function () { try { fn(); } catch (error) { finish(error); } }; }
 setTimeout(guarded(function () {
-  check('modern merged native/CommonJS exports', synth.getContract().version === '2.0.0');
+  check('modern merged native/CommonJS exports', synth.getContract().version === '2.1.0');
   check('single module version in both metadata views', synth.getDefaults().version === synth.getContract().version && !('apiVersion' in synth.getDefaults()) && !('apiVersion' in synth.getContract()));
   result.hooks = { validate: typeof synth._validateSoundOptions, runtime: typeof synth._soundRuntime }; save();
   var bell = synth.createSound({ name: 'Bell', sound: { volume: 0.04, attack: 2, release: 10 }, playback: { notes: ['C4'], duration: 80 } });

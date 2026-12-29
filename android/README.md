@@ -1,8 +1,8 @@
 # TiSynthEngine Android module
 
-This folder contains the Android implementation of `ti.synthengine` 2.0.0. The public API is documented in the root [README](../README.md) and the [API reference](../documentation/api.md).
+This folder contains the Android implementation of `ti.synthengine` 2.1.0. The public API is documented in the root [README](../README.md) and the [API reference](../documentation/api.md).
 
-TiSynth 2.0.0 exposes the same public methods on both platforms. Effects and extra LFOs are opt-in; input gain starts at unity. See [capability detection](../documentation/guide.md#detect-required-capabilities) and [copyable examples](../documentation/examples.md#sustained-game-motor). Use `start({ maxSequences: 4 })` for up to four independent native sequences. Retain each pattern control for edits, stopping, state queries and its `end` event. `setTempo` controls beat sequences and synchronized effects; millisecond sequences keep fixed times. Categories (`music`, `effects`, `ui`, `ambience`), explicit sends and optional priority share one renderer and one effects chain. Use matching 2.0.0 packages. The module has one version, returned as `version` by both metadata methods. Rebuild consumer apps after replacing a native binary.
+TiSynth 2.1.0 exposes the same public methods on both platforms. Effects and extra LFOs are opt-in; input gain starts at unity. See [capability detection](../documentation/guide.md#detect-required-capabilities) and [copyable examples](../documentation/examples.md#sustained-game-motor). Use `start({ maxSequences: 4 })` for up to four independent native sequences. Retain each pattern control for edits, stopping, state queries and its `end` event. `setTempo` controls beat sequences and synchronized effects; millisecond sequences keep fixed times. Categories (`music`, `effects`, `ui`, `ambience`), explicit sends and optional priority share one renderer and one effects chain. Use matching 2.1.0 packages. The module has one version, returned as `version` by both metadata methods. Rebuild consumer apps after replacing a native binary.
 
 ## Runtime
 
@@ -42,7 +42,7 @@ java -cp "$test_dir" ti.synthengine.SynthContractRegression
 java -cp "$test_dir" ti.synthengine.SynthDspRegression
 ```
 
-Build the distributable module with the Titanium CLI from `android/`. The expected archive is `dist/ti.synthengine-android-2.0.0.zip`.
+Build the distributable module with the Titanium CLI from `android/`. The expected archive is `dist/ti.synthengine-android-2.1.0.zip`.
 
 Binaural HRTF data: copyright 1994 MIT Media Laboratory, measured by Bill Gardner and Keith Martin. Use is permitted with attribution. See [MIT KEMAR](https://sound.media.mit.edu/resources/KEMAR.html) and the module's third-party notices.
 

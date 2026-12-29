@@ -1,8 +1,8 @@
 # TiSynthEngine iOS module
 
-This folder contains the iOS implementation of `ti.synthengine` 2.0.0. The public API is documented in the root [README](../README.md) and the [API reference](../documentation/api.md).
+This folder contains the iOS implementation of `ti.synthengine` 2.1.0. The public API is documented in the root [README](../README.md) and the [API reference](../documentation/api.md).
 
-TiSynth 2.0.0 exposes the same public methods on both platforms. Effects and extra LFOs are opt-in; input gain starts at unity. See [capability detection](../documentation/guide.md#detect-required-capabilities) and [copyable examples](../documentation/examples.md#sustained-game-motor). Use `start({ maxSequences: 4 })` for up to four independent native sequences. Retain each pattern control for edits, stopping, state queries and its `end` event. `setTempo` controls beat sequences and synchronized effects; millisecond sequences keep fixed times. Categories (`music`, `effects`, `ui`, `ambience`), explicit sends and optional priority share one renderer and one effects chain. Use matching 2.0.0 packages. The module has one version, returned as `version` by both metadata methods. Rebuild consumer apps after replacing a native binary.
+TiSynth 2.1.0 exposes the same public methods on both platforms. Effects and extra LFOs are opt-in; input gain starts at unity. See [capability detection](../documentation/guide.md#detect-required-capabilities) and [copyable examples](../documentation/examples.md#sustained-game-motor). Use `start({ maxSequences: 4 })` for up to four independent native sequences. Retain each pattern control for edits, stopping, state queries and its `end` event. `setTempo` controls beat sequences and synchronized effects; millisecond sequences keep fixed times. Categories (`music`, `effects`, `ui`, `ambience`), explicit sends and optional priority share one renderer and one effects chain. Use matching 2.1.0 packages. The module has one version, returned as `version` by both metadata methods. Rebuild consumer apps after replacing a native binary.
 
 ## Runtime
 
@@ -24,7 +24,7 @@ The native engine provides:
 
 The module targets iOS 15 or newer. The build configuration uses Titanium SDK 13.4.1.GA. Apps using the module need Titanium SDK 13.2.0.GA or newer, as declared in the module manifest. The archive supports device, simulator and Mac Catalyst builds.
 
-Build the distributable module with the Titanium CLI from `ios/`. The expected archive is `dist/ti.synthengine-iphone-2.0.0.zip`.
+Build the distributable module with the Titanium CLI from `ios/`. The expected archive is `dist/ti.synthengine-iphone-2.1.0.zip`.
 
 Binaural HRTF data: copyright 1994 MIT Media Laboratory, measured by Bill Gardner and Keith Martin. Use is permitted with attribution. See [MIT KEMAR](https://sound.media.mit.edu/resources/KEMAR.html) and the module's third-party notices.
 

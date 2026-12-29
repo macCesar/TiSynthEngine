@@ -28,7 +28,7 @@ function rig() {
       validations.push(request);
       return nativeError(request.kind, request.options);
     },
-    getDefaults: () => ({ version: '2.0.0', capabilities: { variation: true, spatialTracking: true }, waveTypes: { TRIANGLE: 3 }, defaults: { volume: 1 }, limits: {} }),
+    getDefaults: () => ({ version: '2.1.0', capabilities: { variation: true, spatialTracking: true }, waveTypes: { TRIANGLE: 3 }, defaults: { volume: 1 }, limits: {} }),
     addEventListener(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
     removeEventListener(name, fn) { listeners.get(name)?.delete(fn); }
   };
@@ -228,8 +228,8 @@ test('configuration errors throw before publication; operational failure remains
   r.reject(); assert.equal(sound.play(), false);
 });
 test('metadata reports one installed module version and processing preserves native units', () => {
-  const r = rig(); assert.equal(r.native.getDefaults().version, '2.0.0');
-  assert.equal(r.native.getContract().version, '2.0.0');
+  const r = rig(); assert.equal(r.native.getDefaults().version, '2.1.0');
+  assert.equal(r.native.getContract().version, '2.1.0');
   r.native.setProcessing({ delay: { time: 250 }, reverb: { decay: 1500 } });
   assert.deepEqual(r.calls.at(-1), ['setMasterProcessing', { delay: { timeMs: 250 }, reverb: { decay: 1.5 } }]);
 });

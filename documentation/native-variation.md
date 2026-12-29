@@ -2,7 +2,7 @@
 
 `variation` lets the engine choose bounded parameter values when it admits an attack. Repeated shots can have different pitch, noise color or filter settings without JavaScript randomization. Each voice keeps the chosen values for its lifetime; existing envelopes, sweeps and LFOs continue from that starting configuration.
 
-Android and iOS support this dictionary in TiSynth 2.0.0. The variation data schema is `1`. Store it in `sound.variation`; a pattern step can supply `steps[i].sound.variation`.
+Android and iOS support this dictionary in TiSynth 2.1.0. The variation data schema is `1`. Store it in `sound.variation`; a pattern step can supply `steps[i].sound.variation`.
 
 ## Reuse a sound with variation
 
@@ -25,12 +25,12 @@ Call playback after engine startup. The detailed native dictionaries below expla
 
 ## Select the module version
 
-Install the matching Android and iOS 2.0.0 archives in the app and select them in `tiapp.xml`:
+Install the matching Android and iOS 2.1.0 archives in the app and select them in `tiapp.xml`:
 
 ```xml
 <modules>
-  <module platform="android" version="2.0.0">ti.synthengine</module>
-  <module platform="iphone" version="2.0.0">ti.synthengine</module>
+  <module platform="android" version="2.1.0">ti.synthengine</module>
+  <module platform="iphone" version="2.1.0">ti.synthengine</module>
 </modules>
 ```
 

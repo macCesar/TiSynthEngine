@@ -627,7 +627,7 @@ static NSDictionary *ValidateVariation(NSDictionary *options,double frequency,do
 + (NSDictionary *)defaultsWithMaxFrequency:(double)maxFrequency
 {
   return @{
-    @"version": @"2.0.0",
+    @"version": @"2.1.0",
     @"capabilities": @{@"variation":@YES,@"toneRepetition":@YES,@"distanceAttenuation":@YES,@"spatialTracking":@YES},
     @"variationSchemaVersion":@1,
     @"defaults": @{

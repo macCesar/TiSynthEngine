@@ -4,23 +4,23 @@ Install TiSynthEngine, start it after layout settles, and release its native aud
 
 ## Install the module
 
-Use matching Android/iOS 2.0.0 packages. Source builds produce these archives under `android/dist` and `ios/dist`:
+Use matching Android/iOS 2.1.0 packages. Source builds produce these archives under `android/dist` and `ios/dist`:
 
-- `ti.synthengine-android-2.0.0.zip`
-- `ti.synthengine-iphone-2.0.0.zip`
+- `ti.synthengine-android-2.1.0.zip`
+- `ti.synthengine-iphone-2.1.0.zip`
 
 Put the archives in the Titanium project root or install them through the Titanium CLI. Pin the same version for both platforms:
 
 ```xml
 <modules>
-  <module platform="android" version="2.0.0">ti.synthengine</module>
-  <module platform="iphone" version="2.0.0">ti.synthengine</module>
+  <module platform="android" version="2.1.0">ti.synthengine</module>
+  <module platform="iphone" version="2.1.0">ti.synthengine</module>
 </modules>
 ```
 
 TiSynthEngine requires Titanium SDK 13.2.0.GA or newer. Android projects must compile against API 35 or newer. The iOS module requires iOS 15 or newer.
 
-These declarations select version 2.0.0. Check the [variation metadata](#variation-support) before using native attack variation.
+These declarations select version 2.1.0. Check the [variation metadata](#variation-support) before using native attack variation.
 
 ## Load and verify the contract
 
@@ -30,8 +30,8 @@ Require the module once in the code that owns audio. Check the installed module 
 var synth = require('ti.synthengine')
 var contract = synth.getContract()
 
-if (contract.version !== '2.0.0') {
-  throw new Error('TiSynthEngine 2.0.0 is required; found ' + contract.version)
+if (contract.version !== '2.1.0') {
+  throw new Error('TiSynthEngine 2.1.0 is required; found ' + contract.version)
 }
 ```
 
@@ -85,7 +85,7 @@ Use one owner for the engine. Start it once, pass a small audio service to the s
 
 ## Detect required capabilities
 
-TiSynth 2.0.0 supplies reusable sounds, held notes, patterns, repetitions and shared processing. Inspect `getContract().capabilities.soundObjects` and the documented property limits. The variation dictionary also uses `capabilities.variation` and `variationSchemaVersion`.
+TiSynth 2.1.0 supplies reusable sounds, held notes, patterns, repetitions and shared processing. Inspect `getContract().capabilities.soundObjects` and the documented property limits. The variation dictionary also uses `capabilities.variation` and `variationSchemaVersion`.
 
 Start the engine successfully before publishing audio. Reading metadata and creating definitions do not open the stream. Rebuild the app after replacing a native module.
 
@@ -112,7 +112,7 @@ Compatible live updates use 10 ms transitions and retain phase and envelope. Wav
 
 ## Follow a source in world coordinates
 
-Check `synth.getContract().capabilities.distanceAttenuation` first. The feature is available in the development build for both platforms. Apps that also ship the original 2.0.0 packages can keep their existing manual volume calculation as a fallback.
+Check `synth.getContract().capabilities.distanceAttenuation` first. The feature is available in 2.1.0 for both platforms. Apps that also ship the original 2.0.0 packages can keep their existing manual volume calculation as a fallback.
 
 1. Pick a listening point. Use a character for player-relative sound, or a camera target for a spectator. Keep the source, listener and radii in the same world units. A camera zoom should not change how far a sound carries.
 2. Start each sustained layer with `Sound.noteOn()`. Bind the live control or the group once. Pass native XY proxies to follow movement automatically. A plain JavaScript point is a fixed snapshot, useful for a stationary speaker or a listening point at the origin.
@@ -168,7 +168,7 @@ bell.play({ notes: ['C5'] })
 
 A finite tone returns acceptance and finishes naturally. The same reusable definition can receive temporary pitch or synthesis overrides. Use `bell.set({ sound: { volume: 0.2 } })` to change future executions; `bell.getPreset()` returns an independent copy.
 
-The sections below explain the direct native parameter dictionaries for shaping and spatial conversion. Those methods remain supported in 2.0.0. New application code can use the same synthesis fields under `sound` and pitches/timing under `playback`; see [Sound properties](sound-api.md#property-allowlists).
+The sections below explain the direct native parameter dictionaries for shaping and spatial conversion. Those methods remain supported in 2.1.0. New application code can use the same synthesis fields under `sound` and pitches/timing under `playback`; see [Sound properties](sound-api.md#property-allowlists).
 
 ## Choose a pitch
 
@@ -596,13 +596,13 @@ Fixed event/input gain does not normalize continuously by active voice count. Co
 
 ## Variation support
 
-Source builds produce archives at `android/dist/ti.synthengine-android-2.0.0.zip` and `ios/dist/ti.synthengine-iphone-2.0.0.zip`. Install both matching 2.0.0 packages in the consumer app and select them explicitly:
+Source builds produce archives at `android/dist/ti.synthengine-android-2.1.0.zip` and `ios/dist/ti.synthengine-iphone-2.1.0.zip`. Install both matching 2.1.0 packages in the consumer app and select them explicitly:
 
 ```xml
 <modules>
-  <module platform="android" version="2.0.0">ti.synthengine</module>
-  <module platform="iphone" version="2.0.0">ti.synthengine</module>
+  <module platform="android" version="2.1.0">ti.synthengine</module>
+  <module platform="iphone" version="2.1.0">ti.synthengine</module>
 </modules>
 ```
 
-Rebuild and reinstall the application after replacing the native modules. TiSynth 2.0.0 retains native finite-tone repetition. Check the variation announcements directly as well. Send a `variation` dictionary only when `getDefaults().capabilities.variation === true` and `getDefaults().variationSchemaVersion === 1`. If either announcement is absent, omit the property completely, including at amount zero. See [native attack variation](native-variation.md) for accepted locations, bounded ranges and seed behavior.
+Rebuild and reinstall the application after replacing the native modules. TiSynth 2.1.0 retains native finite-tone repetition. Check the variation announcements directly as well. Send a `variation` dictionary only when `getDefaults().capabilities.variation === true` and `getDefaults().variationSchemaVersion === 1`. If either announcement is absent, omit the property completely, including at amount zero. See [native attack variation](native-variation.md) for accepted locations, bounded ranges and seed behavior.

@@ -27,7 +27,7 @@ function playground(metadata = {}) {
     return value
   }
   const synth = widget()
-  synth.getDefaults = () => ({ ...metadata, version: '2.0.0', limits: { spatialX: {}, spatialY: {} },
+  synth.getDefaults = () => ({ ...metadata, version: '2.1.0', limits: { spatialX: {}, spatialY: {} },
     waveTypes: { SINE: 0, SQUARE: 1, SAWTOOTH: 2, TRIANGLE: 3, NOISE: 4, WAVETABLE: 5 } })
   for (const method of ['start', 'playTone', 'repeatTone', 'updateTone', 'stopTone', 'playChord', 'playSequence', 'setVolume', 'enableStats', 'disableStats', 'stopSequence']) {
     synth[method] = options => {

@@ -1,6 +1,6 @@
 # TiSynthEngine
 
-TiSynthEngine 2.0.0 is a native synthesizer for Titanium apps on Android and iOS. Define a sound once, then play it wherever the app needs it. Oscillators generate the audio; the native audio clock schedules repetitions and patterns. The module does not play recorded samples.
+TiSynthEngine 2.1.0 is a native synthesizer for Titanium apps on Android and iOS. Define a sound once, then play it wherever the app needs it. Oscillators generate the audio; the native audio clock schedules repetitions and patterns. The module does not play recorded samples.
 
 ```javascript
 var synth = require('ti.synthengine')
@@ -27,14 +27,14 @@ bell.play({ notes: ['C5'], volume: 0.15 })
 
 ## Install
 
-Use matching Android and iOS 2.0.0 packages from the [releases page](https://github.com/macCesar/TiSynthEngine/releases), or build them from this source. Check the available release version before downloading. Source builds produce `android/dist/ti.synthengine-android-2.0.0.zip` and `ios/dist/ti.synthengine-iphone-2.0.0.zip`.
+Use matching Android and iOS 2.1.0 packages from the [releases page](https://github.com/macCesar/TiSynthEngine/releases), or build them from this source. Check the available release version before downloading. Source builds produce `android/dist/ti.synthengine-android-2.1.0.zip` and `ios/dist/ti.synthengine-iphone-2.1.0.zip`.
 
 Put both archives in the Titanium app root and declare the modules in `tiapp.xml`:
 
 ```xml
 <modules>
-  <module platform="android" version="2.0.0">ti.synthengine</module>
-  <module platform="iphone" version="2.0.0">ti.synthengine</module>
+  <module platform="android" version="2.1.0">ti.synthengine</module>
+  <module platform="iphone" version="2.1.0">ti.synthengine</module>
 </modules>
 ```
 
@@ -104,7 +104,7 @@ Controls belong to the engine generation that created them. Shutdown invalidates
 
 ## Distance attenuation for moving sounds
 
-The development build adds optional native distance attenuation on Android and iOS. Check `synth.getContract().capabilities.distanceAttenuation` before using it. The original 2.0.0 release predates this feature.
+TiSynthEngine 2.1.0 adds optional native distance attenuation on Android and iOS. Check `synth.getContract().capabilities.distanceAttenuation` before using it. The original 2.0.0 release predates this feature.
 
 Give `bindDistance` a held note or an array of held notes, a source, a listener and a range in your scene's units. Native objects such as `ti.game` sprites keep moving independently of JavaScript. Plain `{ x, y }` objects provide fixed coordinates. The module also works without a game engine.
 

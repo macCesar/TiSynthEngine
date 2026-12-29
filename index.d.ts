@@ -1,4 +1,4 @@
-/** TiSynthEngine 2.0.0 candidate. One module version for the entire public interface. */
+/** TiSynthEngine 2.1.0. One module version for the entire public interface. */
 declare namespace synth {
   type Bus = 'music' | 'effects' | 'ui' | 'ambience';
   type FilterType = 'none' | 'lowpass' | 'highpass' | 'bandpass';

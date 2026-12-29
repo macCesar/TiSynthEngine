@@ -2,7 +2,7 @@
 
 Module id: `ti.synthengine`
 
-Module version: `2.0.0`. Start with the [Sound object reference](sound-api.md) for reusable definitions, playback controls and property units. This page supplies the global controls and direct native parameter reference used by those interpretations.
+Module version: `2.1.0`. Start with the [Sound object reference](sound-api.md) for reusable definitions, playback controls and property units. This page supplies the global controls and direct native parameter reference used by those interpretations.
 
 Android and iOS expose the same public methods and waveform values. Pattern controls emit `end`; direct native sequences emit `sequenceend`. Option objects are strict: an unknown key is rejected with `unsupported_option`. Reported metadata and rejection diagnostics have platform differences; this reference does not promise sample-identical rendering between Android and iOS.
 
@@ -47,12 +47,12 @@ Returns the installed contract without starting the audio stream.
 var contract = synth.getDefaults()
 ```
 
-The shared result in TiSynth 2.0.0 has this shape; Android adds the platform metadata described below. `version` identifies the installed module, with no independent API version:
+The shared result in TiSynth 2.1.0 has this shape; Android adds the platform metadata described below. `version` identifies the installed module, with no independent API version:
 
 ```javascript
 {
-  version: '2.0.0',
-  capabilities: { variation: true, toneRepetition: true },
+  version: '2.1.0',
+  capabilities: { variation: true, toneRepetition: true, distanceAttenuation: true, spatialTracking: true },
   variationSchemaVersion: 1,
   defaults: {
     maxVoices: 8,
@@ -635,7 +635,7 @@ Some transport and control rejection paths do not emit a structured warning. Che
 
 ## Native distance attenuation
 
-Android and iOS development builds expose `getContract().capabilities.distanceAttenuation` and `getDefaults().capabilities.distanceAttenuation`. Check the capability before using `bindDistance` or `unbindDistance`. The original 2.0.0 packages lack these two methods.
+Android and iOS 2.1.0 expose `getContract().capabilities.distanceAttenuation` and `getDefaults().capabilities.distanceAttenuation`. Check the capability before using `bindDistance` or `unbindDistance`. The original 2.0.0 packages lack these two methods.
 
 ### Bind a source
 
